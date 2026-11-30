@@ -303,7 +303,7 @@ broad or unclear blast radius. When in doubt, choose the stricter level.
 | Level | Approval | Customer communication | Validation | Evidence |
 | --- | --- | --- | --- | --- |
 | Standard | Reviewer approves the PR | None, unless customer-visible | Existing checks or a recorded alternative | Core evidence package |
-| Elevated | Named approver for this plan and version, separate from the executor | Customer notice before and after, recorded in the Announcement | Agreed checks for every Medium aspect; rollback trigger defined | Core package plus aspect evidence |
+| Elevated | Named approver approves the PR (YAML/Terraform change), separate from the executor | Customer notice before and after, recorded in the Announcement | Agreed checks for every Medium aspect; rollback trigger defined | Core package plus aspect evidence |
 | Critical | Named approver plus requirement-owner or customer agreement as bound; separate executor | Customer notice with window, impact, and acknowledgement where required | Pre-production run where possible; checks for every Medium/High aspect; stop conditions | Full package plus recovery rehearsal or justification |
 
 The aspect list and criteria are reviewed with delivery and support during B1;
@@ -629,7 +629,7 @@ in customer use.
 | Claude Code entry point | Done | `CLAUDE.md`, `.claude/skills` |
 | Cursor entry point and per-assistant validation (G-17) | Open | — |
 | Newest-compatible module rule (G-18) | Done in workflow skill; not yet in `standards-binding` | `skills/delivery-workflow/SKILL.md` |
-| Approval record format (G-02) | Open | — |
+| Approval record format (G-02) | Interim Jira comment template; approval is of the code change, the executor reviews the Terraform plan (no separate plan approval) | `skills/delivery-workflow/SKILL.md` |
 | AI customer-data binding (G-04) | Open; workflow uses a minimum-data rule until bound | — |
 | Credential model design (G-03) | Open | — |
 | Documentation-maintenance triggers (G-11) | Partial: workflow step only | `skills/delivery-workflow/SKILL.md` |

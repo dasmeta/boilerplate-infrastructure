@@ -20,6 +20,11 @@ either. The `infra-execution` stop rules apply here too: stop when readiness
 is `partial`, a required plane is `gap`, or access or approval is not
 execution-ready.
 
+**Current use: PoC only.** Use this workflow for the agreed PoC paths until the
+delivery team decides the conditions for routine customer use. Open items: the
+customer-data binding, credential model, baseline, and per-assistant
+validation (see the plan's "Implementation status").
+
 ## Rules that always apply
 
 - Start from a Jira ticket. Jira is the index of the change; it links to the
@@ -28,9 +33,13 @@ execution-ready.
   Announcement linked to the ticket as its operational history, including
   changes that need no customer notice. Publishing or updating that record is
   not sending a message, not approval, and not validation.
-- Production changes need human approval for this exact plan, scope,
-  environment, and version. AI instructions are not enforcement. Do not use or
-  request new AI production access for this workflow.
+- Approval is of the YAML/Terraform code change in the PR, for its stated
+  scope and environment. There is no separate Terraform plan approval: the
+  executor reviews the plan output before apply and confirms it makes only the
+  intended change and breaks nothing. If merging triggers an apply, the
+  executor reviews the plan before merging. AI instructions are not
+  enforcement. Do not use or request new AI production access for this
+  workflow.
 - The executor of an Elevated or Critical change is never its only approver.
 - Silence, a missing response, a record status, or "deployed successfully" is
   never approval or validation.
@@ -64,11 +73,12 @@ execution-ready.
    execution: an approved alternative validation, explicit risk acceptance by
    someone authorized for that level, or the change is blocked.
 6. **Approve and communicate.** Apply the approval and customer-communication
-   rule for the level (below). Record the approval and any internal or
-   customer communication in the Announcement. Sending messages follows the
-   communication workflow.
-7. **Execute** through the selected driver, within the approved scope. Record
-   the start and result of each attempt.
+   rule for the level (below). Record the approval (see "Approval record") and
+   any internal or customer communication in the Announcement. Sending
+   messages follows the communication workflow.
+7. **Execute** through the selected driver, within the approved scope. Review
+   the Terraform plan output yourself before apply. Record the start and
+   result of each attempt.
 8. **Verify.** Check that the service works, not only that the apply passed.
    If it does not, recover (below).
 9. **Document.** Record the verified outcome in the Announcement. Update the
@@ -78,9 +88,50 @@ execution-ready.
 10. **Close.** Complete the evidence package and link follow-up tickets for
     remaining risks.
 
-If an Announcement write cannot be completed, continue the delivery, retry at
-the next step or at closure, and leave the unresolved gap visible on the Jira
-ticket. Do not skip it silently.
+**Announcement problems.** Two cases, handled differently:
+
+- *Temporary write failure* (connector error, timeout) while the destination
+  is bound in active mode with update authority: continue the delivery, retry
+  at the next step or at closure, and leave any unresolved gap visible on the
+  Jira ticket. The executor owns recovering the record.
+- *Missing, pending, or read-only `announcement_destination`*: this is a
+  binding gap. Stop before execution and route it to the binding owner, as the
+  "Delivery change tracking" runbook section states.
+
+Do not skip either silently.
+
+## Approval record
+
+Until a format is agreed (G-02), record approval as a Jira comment on the
+ticket, linked from the Announcement:
+
+```text
+Approval: <approved | rejected>
+Approver: <name>, <role>
+Time: <date and time with timezone>
+Level: <Standard | Elevated | Critical>
+Environment and scope: <environment, stacks or units>
+Change: <PR link and commit>
+Conditions: <window, stop conditions, or none>
+```
+
+A PR approval by the reviewer is enough at Standard. Before executing an
+Elevated or Critical change, the executor checks that the approver holds the
+approver role for that level in the plan's responsibilities and is not the
+executor. If not, stop and ask for the right approver.
+
+## Non-production then production
+
+A typical upgrade goes to non-production first, then production.
+
+- One ticket may cover both environments, or the team may use one per
+  environment. Either way, each environment rollout is its own change: its
+  own expected window, Announcement, risk level, approval, and results.
+- Non-production is usually Standard. Production is rated separately and is
+  often Elevated.
+- The production plan links the non-production PR, run, verification result,
+  and Announcement as evidence. A problem found in non-production is fixed
+  and re-verified there before production proceeds.
 
 ## Risk levels
 
@@ -99,7 +150,7 @@ prepare as the "One risk model" section of the plan states.
 | Level | Approval | Customer communication | Validation | Evidence |
 | --- | --- | --- | --- | --- |
 | Standard | Reviewer approves the PR | None, unless customer-visible | Existing checks or a recorded alternative | Core package |
-| Elevated | Named approver for this plan and version, separate from executor | Customer notice before and after, recorded in the Announcement | Agreed checks per `Medium` aspect; rollback trigger defined | Core plus aspect evidence |
+| Elevated | Named approver approves the PR, separate from executor | Customer notice before and after, recorded in the Announcement | Agreed checks per `Medium` aspect; rollback trigger defined | Core plus aspect evidence |
 | Critical | Named approver plus customer agreement where bound; separate executor | Customer notice with window, impact, and acknowledgement where required | Pre-production run where possible; checks per `Medium`/`High` aspect; stop conditions | Full package plus recovery rehearsal or justification |
 
 ## Recovery
