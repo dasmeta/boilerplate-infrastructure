@@ -630,6 +630,8 @@ in customer use.
 | Cursor entry point and per-assistant validation (G-17) | Open | — |
 | Newest-compatible module rule (G-18) | Done in workflow skill; not yet in `standards-binding` | `skills/delivery-workflow/SKILL.md` |
 | Approval record format (G-02) | Interim Jira comment template; approval is of the code change, the executor reviews the Terraform plan (no separate plan approval) | `skills/delivery-workflow/SKILL.md` |
+| Terraform plan review | Executor reviews manually; optional AI review when a Terraform Cloud token is configured | `skills/delivery-workflow/SKILL.md` |
+| Resume recap and session naming (G-05, interim) | Jira status comment as checkpoint; recap on resume. Durable resumable state stays B2 | `skills/delivery-workflow/SKILL.md` |
 | AI customer-data binding (G-04) | Open; workflow uses a minimum-data rule until bound | — |
 | Credential model design (G-03) | Open | — |
 | Documentation-maintenance triggers (G-11) | Partial: workflow step only | `skills/delivery-workflow/SKILL.md` |

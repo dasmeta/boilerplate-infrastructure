@@ -55,6 +55,10 @@ validation (see the plan's "Implementation status").
    window (a tentative one qualifies), create or locate its Announcement with
    the approved `delivery-change-announcement` skill from the pinned Infra
    Governance release. Every later step adds its outcome to that same record.
+   Name the assistant session `<customer> | <ticket key> | <short
+   description>` so it is easy to find across customers and tickets. Set the
+   title where the assistant allows it; otherwise tell the user the title to
+   set (in Claude Code, `/rename`).
 2. **Diagnose.** Run `ruby scripts/bootstrap/delivery-bindings.rb --scope
    SCOPE` to locate the bound request, service inventory, declared and
    observed versions, release checks, Announcement destination, and
@@ -76,9 +80,9 @@ validation (see the plan's "Implementation status").
    rule for the level (below). Record the approval (see "Approval record") and
    any internal or customer communication in the Announcement. Sending
    messages follows the communication workflow.
-7. **Execute** through the selected driver, within the approved scope. Review
-   the Terraform plan output yourself before apply. Record the start and
-   result of each attempt.
+7. **Execute** through the selected driver, within the approved scope. The
+   executor reviews the Terraform plan before apply (see "Plan review").
+   Record the start and result of each attempt.
 8. **Verify.** Check that the service works, not only that the apply passed.
    If it does not, recover (below).
 9. **Document.** Record the verified outcome in the Announcement. Update the
@@ -99,6 +103,46 @@ validation (see the plan's "Implementation status").
   "Delivery change tracking" runbook section states.
 
 Do not skip either silently.
+
+## Plan review
+
+The executor manually reviews the Terraform plan before every apply, and
+before merging when the merge triggers an apply. The plan must make only the
+change the ticket asks for and break nothing else. There is no separate plan
+approval by another person.
+
+**Optional AI plan review.** When a Terraform Cloud token is available in the
+executor's environment (for example `TF_TOKEN_app_terraform_io`, or the
+`credentials` block in the Terraform CLI configuration), the assistant also
+reviews the plan:
+
+1. Fetch the plan for the run of the affected workspace (the speculative plan
+   on the PR, or the run for the merged revision) through the Terraform Cloud
+   API or `terraform show -json`.
+2. Compare every resource change with the ticket's intended outcome, the
+   approved YAML diff, and the risk ratings.
+3. Report: changes that match the ticket; unexpected changes (other resources,
+   replacements, deletions, drift); and risky actions (replace or destroy of
+   stateful resources, IAM, network, or data changes).
+4. Record the result in the ticket status and the Announcement.
+
+The AI review supplements the executor's review and never replaces it or
+counts as approval. Stop and ask the executor when the review finds an
+unexpected replace or destroy. Use a token limited to reading runs and plans
+where the platform allows; never print, log, or commit it. Without a token,
+skip the AI review and say so.
+
+## Resume
+
+Keep one status comment on the Jira ticket and update it after each step:
+current step, what is done (with links), what remains, the next action, and
+any open gap. The ticket, its Announcement, and the PR are the checkpoint, so
+work can resume in a new session or with another assistant.
+
+When the user says "continue" or returns to the ticket, read that status
+comment, the Announcement history, and the PR and run state first. Start with
+a short recap (done, remaining, next step) and confirm the actual remote state
+before acting on it. Do not rely on chat history alone.
 
 ## Approval record
 
