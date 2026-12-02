@@ -79,7 +79,7 @@ workdir="$(mktemp -d "${TMPDIR:-/tmp}/boilerplate-sync.XXXXXX")"
 trap 'rm -rf -- "$workdir"' EXIT
 up="$workdir/upstream.git"
 merged="$workdir/merged"
-git clone --quiet --bare "$upstream" "$up" || fail "cannot clone upstream: $upstream"
+git -c init.defaultBranch=main clone --quiet --bare "$upstream" "$up" || fail "cannot clone upstream: $upstream"
 
 release_tags() { git -C "$up" tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V; }
 tag_commit() { git -C "$up" rev-parse --verify --quiet "refs/tags/$1^{commit}"; }
@@ -153,7 +153,8 @@ try_merge() {
   if git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null; then
     echo merged
   elif in_list "$(basename "$p")" "${UNION_MERGE_FILES[@]}"; then
-    git merge-file -p --union "$m" "$b" "$n" > "$out"
+    # Keep both sides, dropping repeated entries (comments and blank lines stay).
+    git merge-file -p --union "$m" "$b" "$n" | awk '!(NF && $0 !~ /^#/ && seen[$0]++)' > "$out"
     echo union
   else
     git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null || true

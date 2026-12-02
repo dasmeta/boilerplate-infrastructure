@@ -58,16 +58,22 @@ Paste this once:
    `--take-upstream` choices the user made). The script records the release,
    commit, merged and kept files, and follow-up actions in
    `.boilerplate-sync.json`.
-6. **Validate.** Run `bash scripts/ci/run-template-tests.sh` and
+6. **Use what arrived.** Re-read `AGENTS.md`, `AI-INDEX.md`, and `skills/`,
+   tell the user which skills and instructions are new or changed, and use
+   them for the rest of the session (for example, the synced
+   `infrastructure-bootstrap` skill for a bootstrap follow-up). Assistants
+   that load skills only at session start need a new session before the new
+   skills can be invoked by name; until then read the `SKILL.md` directly.
+7. **Validate.** Run `bash scripts/ci/run-template-tests.sh` and
    `meta validate-yaml --yaml-dir .`. A failure caused by a listed follow-up
    (for example missing bootstrap files) is expected until that follow-up is
    done; say so. Never edit generated output (`_metacloud.tf`, `_terraform/`,
    `_terragrunt/`).
-7. **Open the PR.** Title `chore(<ticket>): sync boilerplate <from> to <to>`.
+8. **Open the PR.** Title `chore(<ticket>): sync boilerplate <from> to <to>`.
    In the body list the release and commit, updated, deleted, auto-merged and
    kept files, validation results, the release notes link, and a
    **Follow-up actions** section copied from the report.
-8. **Hand over the follow-ups.** End by telling the user every follow-up
+9. **Hand over the follow-ups.** End by telling the user every follow-up
    action explicitly, in order, with when it must happen (before or after
    merging the sync PR). Do not bury them in the PR alone.
 

@@ -43,6 +43,20 @@ the release. Before doing anything else:
 - Never edit generated output, never plan or apply, and never merge the PR.
 - Never copy secrets or customer data in either direction.
 
+## Use what the sync brought
+
+Right after `--apply`, re-read `AGENTS.md`, `AI-INDEX.md`, and the skills
+under `skills/` in this repository; they may be new or changed. Then:
+
+- Tell the user which skills and instructions are new or changed (compare with
+  the release notes and the report).
+- Use them for the rest of this session. For example, carry out a bootstrap
+  follow-up with the just-synced `skills/infrastructure-bootstrap/SKILL.md`,
+  not from memory or an older copy.
+- If your assistant only loads skills when a session starts, say so and tell
+  the user to start a new session in this repository before using the new
+  skills by name. Until then, read the `SKILL.md` file directly and follow it.
+
 ## Follow-up actions
 
 The report ends with **FOLLOW-UP ACTIONS** (also saved in
