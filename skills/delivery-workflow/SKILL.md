@@ -10,7 +10,8 @@ description: Use to run an infrastructure change end to end from a Jira ticket t
 One standard path from "someone asks for an infrastructure change" to "it is
 done, verified, and documented". AI does the routine work; people make the
 decisions. Small changes stay fast; risky ones get more care. Rationale, gaps,
-and record roles are in `docs/plans/DMVP-10650-delivery-platform-planning.md`.
+and record roles are in the boilerplate repository's
+[delivery platform plan](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/plans/DMVP-10650-delivery-platform-planning.md).
 
 This skill sequences the work. The YAML edit, validation, generation, and
 apply steps follow `skills/infra-execution/SKILL.md` and the selected driver
@@ -23,7 +24,7 @@ execution-ready.
 **Current use: PoC only.** Use this workflow for the agreed PoC paths until the
 delivery team decides the conditions for routine customer use. Open items: the
 customer-data binding, credential model, baseline, and per-assistant
-validation (see the plan's "Implementation status").
+validation (see "Implementation status" in the plan linked above).
 
 ## Rules that always apply
 
@@ -161,7 +162,8 @@ Conditions: <window, stop conditions, or none>
 
 A PR approval by the reviewer is enough at Standard. Before executing an
 Elevated or Critical change, the executor checks that the approver holds the
-approver role for that level in the plan's responsibilities and is not the
+approver role for that level (a named change approver for the customer and
+scope, as recorded in Jira or the customer's approval binding) and is not the
 executor. If not, stop and ask for the right approver.
 
 ## Non-production then production
@@ -189,7 +191,15 @@ Aspects: availability, performance, security, cost, data.
   blast radius.
 
 When in doubt, choose the stricter level. For each `Medium` or `High` aspect,
-prepare as the "One risk model" section of the plan states.
+prepare:
+
+| Aspect | What is assessed | Preparation when Medium or High |
+| --- | --- | --- |
+| Availability | Downtime, restarts, failover, blast radius | Maintenance window, Announcement, rollback trigger |
+| Performance | Latency, throughput, capacity, scaling behaviour | Before/after metrics and the dashboards to watch |
+| Security | Access, exposure, IAM, secrets, network paths | Security review of the diff; access checked after the change |
+| Cost | Expected monthly cost change, new billable resources | Cost estimate in the plan; customer informed when material |
+| Data | Loss, integrity, migration, backup/restore needs | Backup or snapshot before change; restore path confirmed |
 
 | Level | Approval | Customer communication | Validation | Evidence |
 | --- | --- | --- | --- | --- |

@@ -2,14 +2,16 @@
 
 Bring a customer infrastructure repository up to a tagged boilerplate release.
 Only boilerplate-owned files are updated. Customer-owned files are never
-written; changes to them are listed for a person to apply. The result is
-always one reviewed PR. Nothing is planned or applied.
+written; release changes to them are listed for a person to apply. The result
+is always one reviewed PR plus an explicit list of follow-up actions. Nothing
+is planned or applied.
 
 Ownership follows `docs/runbooks/template-fork-contract.md`. The exact path
-lists are at the top of `scripts/sync/boilerplate-sync.sh`.
+lists are at the top of `scripts/sync/boilerplate-sync.sh`. `README.md` and the
+root IaC trees are customer-owned.
 
 **Licence gate.** Internal use can continue. Distribution to customers waits
-for the repository licence and access decision (see the DMVP-10650 plan, P7).
+for the repository licence and access decision (DMVP-10650 plan, P7).
 
 ## Prompt
 
@@ -28,10 +30,6 @@ Paste this once:
 > repository, then follow that clone's `skills/boilerplate-sync/SKILL.md`
 > against this repository.
 
-Either way the assistant shows the report before applying anything, asks
-about every conflict and every customer-owned migration, and opens one PR. It
-does not merge, plan, or apply.
-
 ## Steps
 
 1. **Start clean.** From an up-to-date default branch, create a branch such
@@ -45,60 +43,88 @@ does not merge, plan, or apply.
    ```
 
    Use the latest release unless the user names one. Releases are semantic
-   version tags (`2.2.0`) and must never move.
+   version tags (`2.3.0`) and must never move.
 3. **Find the current version.** If the repository has
-   `.boilerplate-sync.json`, the script reads it. If not, run
-
-   ```bash
-   "$TMPDIR/boilerplate/scripts/sync/boilerplate-sync.sh" --target . --detect
-   ```
-
-   and confirm the suggested release with the user before using it as
-   `--from`. A repository whose layout predates the current root contract
-   (no `config/`, or YAML outside `0-accounts/`, `1-environments/`,
-   `2-products/`) is onboarded with the `infrastructure-bootstrap` skill
-   instead.
+   `.boilerplate-sync.json`, the script reads it. If not, run the script with
+   `--detect` and confirm the suggested release with the user before using it
+   as `--from`.
 4. **Report.** Run the script without `--apply` and show the user the result:
 
    ```bash
    "$TMPDIR/boilerplate/scripts/sync/boilerplate-sync.sh" --target . [--from <release>] --diff
    ```
 
-   - **Update / Delete:** boilerplate-owned files unchanged locally; safe to
-     take.
-   - **Conflict:** boilerplate-owned files changed in this repository. For
-     each, show the diff and ask the user to keep the local file
-     (`--keep-local PATH`) or take the release (`--take-upstream PATH`). Never
-     decide alone.
-   - **Customer-owned files changed upstream:** the template changed a file
-     the customer owns. Read the matching migration note in
-     `docs/migrations/` and propose the edit as a diff for the user to
-     approve. Never copy the template file over the customer's.
-5. **Apply.** Re-run with the agreed `--keep-local` / `--take-upstream`
-   choices and `--apply`. The script writes the updates and records the
-   release, commit, previous release, and kept-local files in
+5. **Apply.** Re-run with `--apply` (plus any `--keep-local` or
+   `--take-upstream` choices the user made). The script records the release,
+   commit, merged and kept files, and follow-up actions in
    `.boilerplate-sync.json`.
-6. **Apply approved migrations** to customer-owned files by hand, only as the
-   user approved them.
-7. **Validate.** Run `bash scripts/ci/run-template-tests.sh` and
-   `meta validate-yaml --yaml-dir .`. Never edit generated output
-   (`_metacloud.tf`, `_terraform/`, `_terragrunt/`); if a driver needs it
-   regenerated, follow the driver runbook.
-8. **Open the PR.** Title `chore(<ticket>): sync boilerplate <from> to <to>`.
-   In the body list the release and commit, updated and deleted files,
-   conflicts and how each was resolved, migrations applied, validation
-   results, and the release notes link. A person reviews and merges it.
+6. **Validate.** Run `bash scripts/ci/run-template-tests.sh` and
+   `meta validate-yaml --yaml-dir .`. A failure caused by a listed follow-up
+   (for example missing bootstrap files) is expected until that follow-up is
+   done; say so. Never edit generated output (`_metacloud.tf`, `_terraform/`,
+   `_terragrunt/`).
+7. **Open the PR.** Title `chore(<ticket>): sync boilerplate <from> to <to>`.
+   In the body list the release and commit, updated, deleted, auto-merged and
+   kept files, validation results, the release notes link, and a
+   **Follow-up actions** section copied from the report.
+8. **Hand over the follow-ups.** End by telling the user every follow-up
+   action explicitly, in order, with when it must happen (before or after
+   merging the sync PR). Do not bury them in the PR alone.
 
 Rollback: revert the PR. That restores the previous files and the previous
 recorded release.
 
-Never copy secrets, customer data, or customer-specific files toward the
-boilerplate.
+## Local changes and conflicts
+
+When a boilerplate-owned file was changed in the customer repository, the
+script resolves it in this order and reports each outcome:
+
+| Outcome | When | What happens |
+| --- | --- | --- |
+| Auto-merged | Local and release changes touch different lines | Both changes are combined (three-way merge against the previous release). Follow-up: review the result. |
+| Auto-merged (union) | List files such as `.gitignore` change the same lines | Lines from both sides are kept. Follow-up: review the result. |
+| Conflict markers | Other files change the same lines | The file is written with `<<<<<<<` markers. Follow-up before merge: resolve them. |
+| Needs a decision | Binary files, symlinks, or files removed locally | Not written. Follow-up before merge: re-run with `--keep-local` or `--take-upstream`. |
+| Kept local | `--keep-local`, or the release removed a locally changed file | Not written. Recorded in `kept_local`. |
+
+The assistant reports every auto-merged file and never resolves conflict
+markers on its own guess; it proposes a resolution for the user to accept.
+
+## Follow-up actions
+
+A sync can need work it cannot do itself. The script lists every such action
+under **FOLLOW-UP ACTIONS**, marked *before merge* (blocks merging the sync
+PR) or *after merge*, and records them in `.boilerplate-sync.json` under
+`follow_ups` so a later session can pick them up.
+
+Current checks:
+
+| Check | Follow-up |
+| --- | --- |
+| Repository predates the root contract (missing `WORKSPACE.md` or `config/*`) | Before merge: onboard with the `infrastructure-bootstrap` skill. Template tests fail until then. |
+| Conflict markers written | Before merge: resolve them. |
+| File needs a decision | Before merge: keep local or take the release. |
+| File auto-merged | Before merge: review the combined result. |
+| Release changed a customer-owned file (`WORKSPACE.md`, `metacloud.yaml`, `config/`) | Before merge: review and apply what fits, with the user's approval. |
+| Migration note in the release range | As the note's follow-up section states. |
+
+### Adding a follow-up (boilerplate maintainers)
+
+- **Release-specific action** (for example "add field X to
+  `config/customer-context.yaml`" or "re-run bootstrap after upgrading"):
+  add `docs/migrations/<release>.md` with a `## Follow-up` section that says
+  what to do, *before merge* or *after merge*, and how to verify it. The
+  script lists every note in the synced range.
+- **Condition the script can detect** in any repository: add a check in the
+  follow-up block of `scripts/sync/boilerplate-sync.sh`, add a case to
+  `tests/test-boilerplate-sync.sh`, and add a row to the table above.
 
 ## Publishing a release (boilerplate maintainers)
 
 - Tag a semantic version on `main` and publish GitHub release notes that say
   what changed for customer repositories. Never move or reuse a tag.
-- When a release needs edits to customer-owned files (for example a new
-  context field), add `docs/migrations/<release>.md` stating what to change,
-  why, and how to verify it. The sync report lists these notes.
+- Add a migration note when the release needs customer-side action (see
+  above).
+
+Never copy secrets, customer data, or customer-specific files toward the
+boilerplate.

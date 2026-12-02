@@ -5,9 +5,9 @@
 | Need | Canonical source |
 | --- | --- |
 | Repository role, authority, limits | `AGENTS.md` |
-| Delivery platform Definition: vision, scope, outcomes | `docs/requirements/delivery-platform-vision.md` |
-| Detailed review inputs for later planning/task stages | `docs/requirements/delivery-platform-planning-inputs.md` |
-| Delivery platform planning draft: gaps, workflow, PoC, batches | `docs/plans/DMVP-10650-delivery-platform-planning.md` |
+| Delivery platform Definition: vision, scope, outcomes | [`docs/requirements/delivery-platform-vision.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/requirements/delivery-platform-vision.md) (boilerplate repository) |
+| Detailed review inputs for later planning/task stages | [`docs/requirements/delivery-platform-planning-inputs.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/requirements/delivery-platform-planning-inputs.md) (boilerplate repository) |
+| Delivery platform planning draft: gaps, workflow, PoC, batches | [`docs/plans/DMVP-10650-delivery-platform-planning.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/plans/DMVP-10650-delivery-platform-planning.md) (boilerplate repository) |
 | Template/fork ownership | `docs/runbooks/template-fork-contract.md` |
 | Development-orchestrator reuse boundary | `docs/runbooks/development-orchestrator-reuse.md` |
 | Bootstrap procedure | `docs/runbooks/bootstrap-customer-context.md` |

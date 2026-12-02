@@ -1,6 +1,6 @@
 ---
 name: boilerplate-sync
-description: Use when the user asks to sync, update, or upgrade this customer infrastructure repository with the DasMeta boilerplate (for example "sync with boilerplate"). Brings boilerplate-owned files to a tagged release as one reviewed PR without touching customer-owned files.
+description: Use when the user asks to sync, update, or upgrade this customer infrastructure repository with the DasMeta boilerplate (for example "sync with boilerplate"). Brings boilerplate-owned files to a tagged release as one reviewed PR, merges local changes where possible, and hands over explicit follow-up actions.
 ---
 
 # Boilerplate Sync
@@ -10,7 +10,8 @@ description: Use when the user asks to sync, update, or upgrade this customer in
 Bring this customer infrastructure repository up to a tagged release of
 `dasmeta/boilerplate-infrastructure`. Only boilerplate-owned files change.
 Customer-owned files are never overwritten. The result is one PR that a person
-reviews and merges. Nothing is planned or applied.
+reviews and merges, plus an explicit list of follow-up actions. Nothing is
+planned or applied.
 
 ## Always use the release you sync to
 
@@ -34,12 +35,22 @@ the release. Before doing anything else:
 ## Rules
 
 - Show the report before writing anything.
-- Ask the user about every conflict (keep local or take the release) and every
-  change to a customer-owned file. Never decide those alone.
-- Never write `WORKSPACE.md`, `metacloud.yaml`, `config/`, `0-accounts/`,
-  `1-environments/`, or `2-products/` except for a migration the user approved.
+- Local changes: let the script merge them. Tell the user which files were
+  auto-merged. For conflict markers or files that need a decision, propose a
+  resolution and let the user accept it; do not guess silently.
+- Never write `WORKSPACE.md`, `metacloud.yaml`, `config/`, `README.md`, or the
+  root IaC trees except for a change the user approved.
 - Never edit generated output, never plan or apply, and never merge the PR.
 - Never copy secrets or customer data in either direction.
+
+## Follow-up actions
+
+The report ends with **FOLLOW-UP ACTIONS** (also saved in
+`.boilerplate-sync.json`). Each is marked *before merge* or *after merge*.
+For example, a repository that predates the root contract must be onboarded
+with the `infrastructure-bootstrap` skill before the sync PR can pass its
+tests. Put them in the PR body under "Follow-up actions", and end your answer
+to the user by listing every one explicitly, in order, with its timing.
 
 ## First sync
 
@@ -55,5 +66,5 @@ After that, "sync with boilerplate" is enough.
 
 ## Report
 
-Finish with: from and to release, updated and deleted files, conflicts and
-their resolution, migrations applied, validation results, and the PR link.
+Finish with: from and to release, updated, deleted, auto-merged and kept
+files, validation results, the PR link, and the follow-up actions.

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Sync boilerplate-owned files in a customer repository from a tagged
 # boilerplate release. Customer-owned files are never written.
-# Default is a dry-run report; --apply writes clean updates and records the
-# synced release in .boilerplate-sync.json.
+#
+# Default is a dry-run report. --apply writes updates, merges local changes
+# where possible, and records the release and the follow-up actions in
+# .boilerplate-sync.json. See docs/runbooks/boilerplate-sync.md.
 set -euo pipefail
 
 DEFAULT_UPSTREAM="https://github.com/dasmeta/boilerplate-infrastructure.git"
@@ -10,14 +12,18 @@ VERSION_FILE=".boilerplate-sync.json"
 
 # Boilerplate-owned paths (prefix match on directories ending with "/").
 UPSTREAM_PATHS=(
-  AGENTS.md AI-INDEX.md CLAUDE.md README.md .gitignore
+  AGENTS.md AI-INDEX.md CLAUDE.md .gitignore
   .agents/ .claude/skills skills/ schemas/ scripts/ tests/ templates/
-  docs/runbooks/ docs/plans/ docs/requirements/ docs/migrations/
+  docs/runbooks/ docs/migrations/
   .github/workflows/template-contract.yml .gitlab-ci.yml bitbucket-pipelines.yml
 )
-# Customer-owned paths: never written; upstream changes here are reported as
-# migrations for a person to apply.
-FORK_PATHS=(WORKSPACE.md metacloud.yaml config/ 0-accounts/ 1-environments/ 2-products/)
+# Customer-owned files whose upstream changes need a person's migration.
+# Root IaC trees are customer-owned too, but upstream only holds examples there.
+MIGRATION_PATHS=(WORKSPACE.md metacloud.yaml config/)
+# Files where conflicting local and upstream lines are both kept.
+UNION_MERGE_FILES=(.gitignore .dockerignore .terraformignore .helmignore)
+# Files the repository must have before the template tests can pass.
+CONTRACT_FILES=(WORKSPACE.md config/customer-context.yaml config/standards-binding.yaml config/infrastructure-source-index.json)
 
 usage() {
   cat <<'USAGE'
@@ -27,10 +33,10 @@ Usage: boilerplate-sync.sh [options]
   --from TAG            release the repository was last synced from (default: from .boilerplate-sync.json)
   --to TAG              release to sync to (default: latest release tag)
   --detect              suggest the closest release for a repository with no recorded version, then exit
-  --keep-local PATH     resolve a conflict by keeping the local file (repeatable)
-  --take-upstream PATH  resolve a conflict by taking the upstream file (repeatable)
-  --diff                show the release-versus-local diff for each conflict
-  --apply               write clean updates and record the release (default: report only)
+  --keep-local PATH     keep the local file instead of merging (repeatable)
+  --take-upstream PATH  take the release file instead of merging (repeatable)
+  --diff                show the release-versus-local diff for each file that needs a decision
+  --apply               write changes and record the release (default: report only)
   --allow-dirty         skip the clean-working-tree check
 USAGE
 }
@@ -39,14 +45,9 @@ fail() { printf 'ERROR: %s\n' "$1" >&2; exit "${2:-1}"; }
 
 target="."
 upstream="${BOILERPLATE_UPSTREAM:-$DEFAULT_UPSTREAM}"
-from=""
-to=""
-detect=false
-apply=false
-allow_dirty=false
-show_diff=false
-keep_local=()
-take_upstream=()
+from=""; to=""
+detect=false; apply=false; allow_dirty=false; show_diff=false
+keep_local=(); take_upstream=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -57,8 +58,8 @@ while [[ $# -gt 0 ]]; do
     --detect) detect=true; shift ;;
     --keep-local) keep_local+=("$2"); shift 2 ;;
     --take-upstream) take_upstream+=("$2"); shift 2 ;;
-    --apply) apply=true; shift ;;
     --diff) show_diff=true; shift ;;
+    --apply) apply=true; shift ;;
     --allow-dirty) allow_dirty=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; fail "unknown option: $1" ;;
@@ -77,6 +78,7 @@ fi
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/boilerplate-sync.XXXXXX")"
 trap 'rm -rf -- "$workdir"' EXIT
 up="$workdir/upstream.git"
+merged="$workdir/merged"
 git clone --quiet --bare "$upstream" "$up" || fail "cannot clone upstream: $upstream"
 
 release_tags() { git -C "$up" tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V; }
@@ -89,11 +91,9 @@ in_list() {
   return 1
 }
 
-# Blob id of a path at a release, or empty when absent.
 upstream_blob() { git -C "$up" rev-parse --verify --quiet "$1:$2" 2>/dev/null || true; }
 upstream_mode() { git -C "$up" ls-tree "$1" -- "$2" | awk '{print $1}'; }
 
-# Blob id of the local file (symlink target for links), or empty when absent.
 local_blob() {
   local path="$target/$1"
   if [[ -L "$path" ]]; then
@@ -103,10 +103,7 @@ local_blob() {
   fi
 }
 
-list_paths() { # release, path list...
-  local ref="$1"; shift
-  git -C "$up" ls-tree -r --name-only "$ref" -- "$@"
-}
+list_paths() { local ref="$1"; shift; git -C "$up" ls-tree -r --name-only "$ref" -- "$@"; }
 
 if $detect; then
   best=""; best_score=-1
@@ -127,7 +124,7 @@ fi
 
 if [[ -z "$from" ]]; then
   [[ -f "$target/$VERSION_FILE" ]] ||
-    fail "no $VERSION_FILE; run with --detect and pass --from, or onboard through bootstrap"
+    fail "no $VERSION_FILE; run with --detect and confirm --from"
   from="$(jq -r '.release' "$target/$VERSION_FILE")"
   recorded_commit="$(jq -r '.commit' "$target/$VERSION_FILE")"
   [[ "$(tag_commit "$from")" == "$recorded_commit" ]] ||
@@ -138,7 +135,33 @@ tag_commit "$from" >/dev/null || fail "unknown release: $from"
 to_commit="$(tag_commit "$to")" || fail "unknown release: $to"
 [[ "$from" != "$to" ]] || { printf 'Already at %s; nothing to sync.\n' "$to"; exit 0; }
 
-updates=(); deletes=(); conflicts=(); current=()
+is_text_file() { [[ ! -s "$1" ]] || grep -Iq . "$1"; }
+
+# Three-way merge of a locally changed file. Prints the outcome:
+# merged | union | markers | manual. Merged content goes to $merged/<path>.
+try_merge() {
+  local p="$1" base_blob="$2" out="$merged/$1"
+  local b="$workdir/base" n="$workdir/new" m="$workdir/mine"
+  if [[ -L "$target/$p" || ! -f "$target/$p" ]] || [[ "$(upstream_mode "$to" "$p")" != 100* ]]; then
+    echo manual; return
+  fi
+  if [[ -n "$base_blob" ]]; then git -C "$up" cat-file blob "$base_blob" > "$b"; else : > "$b"; fi
+  git -C "$up" show "$to:$p" > "$n"
+  cp "$target/$p" "$m"
+  is_text_file "$b" && is_text_file "$n" && is_text_file "$m" || { echo manual; return; }
+  mkdir -p "$(dirname "$out")"
+  if git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null; then
+    echo merged
+  elif in_list "$(basename "$p")" "${UNION_MERGE_FILES[@]}"; then
+    git merge-file -p --union "$m" "$b" "$n" > "$out"
+    echo union
+  else
+    git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null || true
+    echo markers
+  fi
+}
+
+updates=(); deletes=(); auto_merged=(); markers=(); manual=(); kept=(); current=()
 while IFS= read -r p; do
   base="$(upstream_blob "$from" "$p")"
   new="$(upstream_blob "$to" "$p")"
@@ -148,20 +171,54 @@ while IFS= read -r p; do
   elif [[ "$mine" == "$base" ]] || in_list "$p" "${take_upstream[@]+"${take_upstream[@]}"}"; then
     if [[ -z "$new" ]]; then deletes+=("$p"); else updates+=("$p"); fi
   elif in_list "$p" "${keep_local[@]+"${keep_local[@]}"}"; then
-    current+=("$p")
+    kept+=("$p")
+  elif [[ -z "$new" ]]; then
+    kept+=("$p")  # removed upstream but changed locally: keep and report
   else
-    conflicts+=("$p")
+    case "$(try_merge "$p" "$base")" in
+      merged|union) auto_merged+=("$p") ;;
+      markers) markers+=("$p") ;;
+      *) manual+=("$p") ;;
+    esac
   fi
 done < <({ list_paths "$from" "${UPSTREAM_PATHS[@]}"; list_paths "$to" "${UPSTREAM_PATHS[@]}"; } | sort -u)
 
 migrations=()
 while IFS= read -r p; do [[ -n "$p" ]] && migrations+=("$p"); done \
-  < <(git -C "$up" diff --name-only "$from" "$to" -- "${FORK_PATHS[@]}")
+  < <(git -C "$up" diff --name-only "$from" "$to" -- "${MIGRATION_PATHS[@]}")
 notes=()
 while IFS= read -r p; do [[ -n "$p" ]] && notes+=("$p"); done \
   < <(git -C "$up" diff --name-only --diff-filter=A "$from" "$to" -- docs/migrations/)
 
-section() { # title, items...
+# Follow-up actions: "before merge" items block merging the sync PR;
+# "after merge" items are done once it is merged. Add new detectable checks
+# here, or ship a migration note (docs/migrations/<release>.md) for
+# release-specific actions.
+follow_ups=()
+missing_contract=()
+for f in "${CONTRACT_FILES[@]}"; do [[ -e "$target/$f" ]] || missing_contract+=("$f"); done
+if [[ ${#missing_contract[@]} -gt 0 ]]; then
+  follow_ups+=("before merge: onboard this repository with the infrastructure-bootstrap skill; it predates the root contract (missing ${missing_contract[*]}). The template tests fail until bootstrap is done.")
+fi
+for p in "${markers[@]+"${markers[@]}"}"; do
+  follow_ups+=("before merge: resolve the conflict markers in $p (local and release $to changed the same lines)")
+done
+for p in "${manual[@]+"${manual[@]}"}"; do
+  follow_ups+=("before merge: decide $p by hand (cannot be merged automatically); re-run with --keep-local or --take-upstream")
+done
+for p in "${auto_merged[@]+"${auto_merged[@]}"}"; do
+  follow_ups+=("before merge: review the combined local and release changes in $p")
+done
+if [[ ${#missing_contract[@]} -eq 0 ]]; then
+  for p in "${migrations[@]+"${migrations[@]}"}"; do
+    follow_ups+=("before merge: review the release change to customer-owned $p and apply what fits, with the user's approval")
+  done
+fi
+for p in "${notes[@]+"${notes[@]}"}"; do
+  follow_ups+=("follow $p (its follow-up section says before or after merge)")
+done
+
+section() {
   local title="$1"; shift
   printf '\n%s (%s)\n' "$title" "$#"
   local item
@@ -171,27 +228,29 @@ section() { # title, items...
 printf 'Boilerplate sync %s -> %s (%s)\n' "$from" "$to" "${to_commit:0:12}"
 section "Update" "${updates[@]+"${updates[@]}"}"
 section "Delete" "${deletes[@]+"${deletes[@]}"}"
-section "Conflict: changed locally, not written" "${conflicts[@]+"${conflicts[@]}"}"
-section "Customer-owned files changed upstream: migrate by hand" "${migrations[@]+"${migrations[@]}"}"
+section "Auto-merged: local and release changes combined" "${auto_merged[@]+"${auto_merged[@]}"}"
+section "Conflict markers written: needs resolution" "${markers[@]+"${markers[@]}"}"
+section "Needs a decision: cannot be merged" "${manual[@]+"${manual[@]}"}"
+section "Kept local" "${kept[@]+"${kept[@]}"}"
+section "Customer-owned files changed in the release" "${migrations[@]+"${migrations[@]}"}"
 section "Migration notes in this range" "${notes[@]+"${notes[@]}"}"
-if [[ ${#conflicts[@]} -gt 0 ]]; then
-  if $show_diff; then
-    for p in "${conflicts[@]}"; do
-      printf '\n--- %s: release %s (-) versus local (+)\n' "$p" "$to"
-      diff -u <(git -C "$up" show "$to:$p" 2>/dev/null || true) \
-        <(if [[ -L "$target/$p" ]]; then readlink "$target/$p"; else cat "$target/$p" 2>/dev/null || true; fi) || true
-    done
-  else
-    printf '\nRe-run with --diff to see each conflict.\n'
-  fi
-  printf 'Resolve each with --keep-local PATH or --take-upstream PATH.\n'
+section "FOLLOW-UP ACTIONS" "${follow_ups[@]+"${follow_ups[@]}"}"
+
+if $show_diff; then
+  for p in "${auto_merged[@]+"${auto_merged[@]}"}" "${markers[@]+"${markers[@]}"}" "${manual[@]+"${manual[@]}"}"; do
+    printf '\n--- %s: local (-) versus result (+)\n' "$p"
+    if [[ -f "$merged/$p" ]]; then
+      diff -u "$target/$p" "$merged/$p" || true
+    else
+      diff -u <(cat "$target/$p" 2>/dev/null || true) <(git -C "$up" show "$to:$p" 2>/dev/null || true) || true
+    fi
+  done
 fi
 
-$apply || { printf '\nReport only. Re-run with --apply to write updates.\n'; exit 0; }
-[[ ${#conflicts[@]} -eq 0 ]] || fail "unresolved conflicts; nothing written" 2
+$apply || { printf '\nReport only. Re-run with --apply to write changes.\n'; exit 0; }
 
-for p in "${updates[@]+"${updates[@]}"}"; do
-  dest="$target/$p"
+write_release_file() {
+  local p="$1" dest="$target/$1" mode
   mkdir -p "$(dirname "$dest")"
   mode="$(upstream_mode "$to" "$p")"
   rm -f -- "$dest"
@@ -201,12 +260,26 @@ for p in "${updates[@]+"${updates[@]}"}"; do
     git -C "$up" show "$to:$p" > "$dest"
     [[ "$mode" == "100755" ]] && chmod +x "$dest"
   fi
-done
-for p in "${deletes[@]+"${deletes[@]}"}"; do rm -f -- "$target/$p"; done
+  return 0
+}
 
-kept_json="$(printf '%s\n' "${keep_local[@]+"${keep_local[@]}"}" | jq -R . | jq -s 'map(select(length > 0))')"
+for p in "${updates[@]+"${updates[@]}"}"; do write_release_file "$p"; done
+for p in "${deletes[@]+"${deletes[@]}"}"; do rm -f -- "$target/$p"; done
+for p in "${auto_merged[@]+"${auto_merged[@]}"}" "${markers[@]+"${markers[@]}"}"; do
+  cat "$merged/$p" > "$target/$p"
+done
+
+json_array() { printf '%s\n' "$@" | jq -R . | jq -s 'map(select(length > 0))'; }
 jq -n --arg upstream "$upstream" --arg release "$to" --arg commit "$to_commit" \
-  --arg from "$from" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson kept "$kept_json" \
-  '{upstream: $upstream, release: $release, commit: $commit, previous_release: $from, synced_at: $at, kept_local: $kept}' \
+  --arg from "$from" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --argjson kept "$(json_array "${kept[@]+"${kept[@]}"}")" \
+  --argjson merged "$(json_array "${auto_merged[@]+"${auto_merged[@]}"}")" \
+  --argjson follow "$(json_array "${follow_ups[@]+"${follow_ups[@]}"}")" \
+  '{upstream: $upstream, release: $release, commit: $commit, previous_release: $from, synced_at: $at,
+    kept_local: $kept, auto_merged: $merged, follow_ups: $follow}' \
   > "$target/$VERSION_FILE"
-printf '\nWrote %s updates, %s deletions; recorded %s in %s.\n' "${#updates[@]}" "${#deletes[@]}" "$to" "$VERSION_FILE"
+printf '\nApplied: %s updates, %s deletions, %s auto-merged, %s with conflict markers. Recorded %s in %s.\n' \
+  "${#updates[@]}" "${#deletes[@]}" "${#auto_merged[@]}" "${#markers[@]}" "$to" "$VERSION_FILE"
+if [[ ${#follow_ups[@]} -gt 0 ]]; then
+  printf 'Tell the user every FOLLOW-UP ACTION above and list them in the PR.\n'
+fi
