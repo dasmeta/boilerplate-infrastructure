@@ -13,14 +13,24 @@ for the repository licence and access decision (see the DMVP-10650 plan, P7).
 
 ## Prompt
 
-Give your assistant (Codex, Claude Code, Cursor) this prompt from the customer
-repository:
+In a customer repository that already has `skills/boilerplate-sync/`, tell
+your assistant (Codex, Claude Code, Cursor):
 
-> Sync this repository to the latest boilerplate release by following
-> `docs/runbooks/boilerplate-sync.md` from the boilerplate release itself.
-> Show me the report before applying anything. Ask me about every conflict
-> and every customer-owned migration. Open one PR; do not merge, plan, or
-> apply.
+> sync with boilerplate
+
+The skill clones the target release and follows this runbook from it.
+
+**First sync.** A repository without that skill gets it from its first sync.
+Paste this once:
+
+> Sync this repository with the DasMeta boilerplate: clone the latest release
+> of `https://github.com/dasmeta/boilerplate-infrastructure` outside this
+> repository, then follow that clone's `skills/boilerplate-sync/SKILL.md`
+> against this repository.
+
+Either way the assistant shows the report before applying anything, asks
+about every conflict and every customer-owned migration, and opens one PR. It
+does not merge, plan, or apply.
 
 ## Steps
 
