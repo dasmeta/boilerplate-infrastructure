@@ -72,6 +72,7 @@ for path in \
   WORKSPACE.md \
   .gitignore \
   metacloud.yaml \
+  docs/runbooks/boilerplate-sync.md \
   docs/runbooks/bootstrap-customer-context.md \
   docs/runbooks/development-orchestrator-reuse.md \
   docs/runbooks/template-fork-contract.md \
@@ -94,6 +95,7 @@ for path in \
   scripts/bootstrap/validate-proposal.sh \
   scripts/bootstrap/validate-source-index.sh \
   scripts/ci/run-template-tests.sh \
+  scripts/sync/boilerplate-sync.sh \
   .github/workflows/template-contract.yml \
   .gitlab-ci.yml \
   bitbucket-pipelines.yml \

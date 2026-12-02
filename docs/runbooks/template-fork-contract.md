@@ -45,6 +45,11 @@ overwrite fork-owned context or declared customer intent. The fork reviews
 schema changes, migrates its bindings explicitly, regenerates driver output,
 and records any accepted exception.
 
+Sync a customer repository to a tagged release with
+`docs/runbooks/boilerplate-sync.md`. It writes only upstream-owned files,
+stops on locally changed ones, lists upstream changes to fork-owned files as
+migrations, and records the synced release in `.boilerplate-sync.json`.
+
 For conflicts in generated paths, resolve authoritative YAML and driver inputs,
 discard both generated sides, regenerate with the fork's pinned toolchain, then
 review and commit the result. Never manually merge generated Terraform.
