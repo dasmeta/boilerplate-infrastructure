@@ -16,9 +16,9 @@ This skill sequences the work. The YAML edit, validation, generation, and
 apply steps follow `skills/infra-execution/SKILL.md` and the selected driver
 runbook. Announcement tracking follows the "Delivery change tracking" section
 of `docs/runbooks/bootstrap-customer-context.md`. This skill does not replace
-either. The `infra-execution` stop rules apply here too: stop when readiness
-is `partial`, a required plane is `gap`, or access or approval is not
-execution-ready.
+either. Apply the `infra-execution` stop rules to the scope, management
+planes, access, and approvals required to execute the change. Handle
+Announcement tracking gaps through the retry process below.
 
 **Current use: PoC only.** Use this workflow for the agreed PoC paths until the
 delivery team decides the conditions for routine customer use. Open items: the
@@ -52,9 +52,10 @@ validation (see the plan's "Implementation status").
 
 1. **Ticket and change record.** Confirm the ticket states outcome,
    environment, and owner. Once it is prioritized and has a usable expected
-   window (a tentative one qualifies), create or locate its Announcement with
-   the approved `delivery-change-announcement` skill from the pinned Infra
-   Governance release. Every later step adds its outcome to that same record.
+   window (a tentative one qualifies), save the opening event and use the
+   approved `delivery-change-announcement` skill from the pinned Infra
+   Governance release to sync it. Every later step saves its outcome through
+   the same journal and syncs it to the same published record.
    Name the assistant session `<customer> | <ticket key> | <short
    description>` so it is easy to find across customers and tickets. Set the
    title where the assistant allows it; otherwise tell the user the title to
@@ -92,17 +93,13 @@ validation (see the plan's "Implementation status").
 10. **Close.** Complete the evidence package and link follow-up tickets for
     remaining risks.
 
-**Announcement problems.** Two cases, handled differently:
-
-- *Temporary write failure* (connector error, timeout) while the destination
-  is bound in active mode with update authority: continue the delivery, retry
-  at the next step or at closure, and leave any unresolved gap visible on the
-  Jira ticket. The executor owns recovering the record.
-- *Missing, pending, or read-only `announcement_destination`*: this is a
-  binding gap. Stop before execution and route it to the binding owner, as the
-  "Delivery change tracking" runbook section states.
-
-Do not skip either silently.
+**Announcement problems.** If a write fails or the
+`announcement_destination` binding is missing, pending, or read-only, keep
+the stage event in the journal and continue delivery under the existing
+execution, approval, validation, and communication rules. Route any binding
+gap to its owner and use the destination once its update authority is
+verified. Retry sync at the next step, on resume, or at closeout. Record
+unresolved sync on the Jira ticket.
 
 ## Plan review
 
@@ -140,7 +137,8 @@ any open gap. The ticket, its Announcement, and the PR are the checkpoint, so
 work can resume in a new session or with another assistant.
 
 When the user says "continue" or returns to the ticket, read that status
-comment, the Announcement history, and the PR and run state first. Start with
+comment, the delivery journal, the Announcement history, and the PR and run
+state first. Start with
 a short recap (done, remaining, next step) and confirm the actual remote state
 before acting on it. Do not rely on chat history alone.
 
