@@ -34,10 +34,15 @@ the release. Before doing anything else:
 
 ## Rules
 
-- Show the report before writing anything.
+- Show the report before writing anything. Pass the same `--to <release>` to
+  the report and to `--apply`, so what is applied is what the user saw.
+- If `--detect` is inconclusive, ask the user for the starting release.
 - Local changes: let the script merge them. Tell the user which files were
-  auto-merged. For conflict markers or files that need a decision, propose a
-  resolution and let the user accept it; do not guess silently.
+  auto-merged. For conflict markers or files that need a decision (including
+  the repository's own CI pipeline and paths under a symlinked folder),
+  propose a resolution and let the user accept it; do not guess silently.
+  Re-run with the same `--to` and `--keep-local` or `--take-upstream` until
+  `pending_decisions` in `.boilerplate-sync.json` is empty.
 - Never write `WORKSPACE.md`, `metacloud.yaml`, `config/`, `README.md`, or the
   root IaC trees except for a change the user approved.
 - Never edit generated output, never plan or apply, and never merge the PR.

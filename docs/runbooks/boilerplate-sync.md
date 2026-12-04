@@ -47,17 +47,23 @@ Paste this once:
 3. **Find the current version.** If the repository has
    `.boilerplate-sync.json`, the script reads it. If not, run the script with
    `--detect` and confirm the suggested release with the user before using it
-   as `--from`.
-4. **Report.** Run the script without `--apply` and show the user the result:
+   as `--from`. If detect reports **Inconclusive** (no boilerplate-owned file
+   matches any release), ask the user which release the repository started
+   from; never guess.
+4. **Report.** Run the script without `--apply`, pinned to the release from
+   step 2, and show the user the result:
 
    ```bash
-   "$TMPDIR/boilerplate/scripts/sync/boilerplate-sync.sh" --target . [--from <release>] --diff
+   "$TMPDIR/boilerplate/scripts/sync/boilerplate-sync.sh" --target . --to <release> [--from <release>] --diff
    ```
 
-5. **Apply.** Re-run with `--apply` (plus any `--keep-local` or
-   `--take-upstream` choices the user made). The script records the release,
-   commit, merged and kept files, and follow-up actions in
-   `.boilerplate-sync.json`.
+5. **Apply.** Re-run the same command with `--apply` (plus any `--keep-local`
+   or `--take-upstream` choices the user made). `--apply` requires `--to`, so
+   the applied release is the one previewed. The script records the release,
+   commit, merged and kept files, follow-up actions, and any files still
+   needing a decision (`pending_decisions`) in `.boilerplate-sync.json`.
+   While decisions are pending, running the script again with the same
+   `--to` resumes only those files; it does not report "Already at".
 6. **Use what arrived.** Re-read `AGENTS.md`, `AI-INDEX.md`, and `skills/`,
    tell the user which skills and instructions are new or changed, and use
    them for the rest of the session (for example, the synced
@@ -91,6 +97,8 @@ script resolves it in this order and reports each outcome:
 | Auto-merged (union) | List files such as `.gitignore` change the same lines | Lines from both sides are kept. Follow-up: review the result. |
 | Conflict markers | Other files change the same lines | The file is written with `<<<<<<<` markers. Follow-up before merge: resolve them. |
 | Needs a decision | Binary files, symlinks, or files removed locally | Not written. Follow-up before merge: re-run with `--keep-local` or `--take-upstream`. |
+| Needs a decision (CI pipeline) | The repository's own `bitbucket-pipelines.yml`, `.gitlab-ci.yml`, or `.github/workflows/template-contract.yml` differs from the release | Never merged automatically. Follow-up before merge: keep it, take the release, or combine by hand. |
+| Needs a decision (symlinked folder) | A folder on the file's path is a symlink in the repository | Never written through, because the link could reach customer-owned files such as `config/`. Follow-up before merge: replace the link with a real folder or keep it, then re-run. |
 | Kept local | `--keep-local`, or the release removed a locally changed file | Not written. Recorded in `kept_local`. |
 
 The assistant reports every auto-merged file and never resolves conflict
@@ -109,7 +117,7 @@ Current checks:
 | --- | --- |
 | Repository predates the root contract (missing `WORKSPACE.md` or `config/*`) | Before merge: onboard with the `infrastructure-bootstrap` skill. Template tests fail until then. |
 | Conflict markers written | Before merge: resolve them. |
-| File needs a decision | Before merge: keep local or take the release. |
+| File needs a decision (including CI pipelines and symlinked folders) | Before merge: keep local or take the release, then re-run with the same `--to`. |
 | File auto-merged | Before merge: review the combined result. |
 | Release changed a customer-owned file (`WORKSPACE.md`, `metacloud.yaml`, `config/`) | Before merge: review and apply what fits, with the user's approval. |
 | Migration note in the release range | As the note's follow-up section states. |

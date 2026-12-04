@@ -32,6 +32,7 @@ echo 'readme v2' > "$up/README.md"
 mkdir -p "$up/.claude" && ln -s ../skills "$up/.claude/skills"
 echo 'ctx v2' > "$up/config/customer-context.yaml"
 echo 'example v2' > "$up/0-accounts/account.yaml"
+echo 'pipeline: release' > "$up/bitbucket-pipelines.yml"
 printf '# 1.1.0\n\n## Follow-up\n\nWhen: after merge.\n' > "$up/docs/migrations/1.1.0.md"
 g "$up" add -A && g "$up" commit -qm v2 && g "$up" tag 1.1.0
 
@@ -40,6 +41,7 @@ g "$up" add -A && g "$up" commit -qm v2 && g "$up" tag 1.1.0
 # - .gitignore: same line as the release -> union keeps both
 # - AGENTS.md: same line as the release -> conflict markers
 # - README.md and config: customer-owned, never written
+# - bitbucket-pipelines.yml: own CI pipeline -> needs a decision, never merged
 fork="$tmp/fork"
 git clone -q --branch 1.0.0 "$up" "$fork" 2>/dev/null
 g "$fork" checkout -q -b main
@@ -48,7 +50,8 @@ printf '.terraform\n.env\n' > "$fork/.gitignore"
 printf 'agents line 1 (customer)\nagents line 2\n' > "$fork/AGENTS.md"
 echo 'customer readme' > "$fork/README.md"
 echo 'customer ctx' > "$fork/config/customer-context.yaml"
-g "$fork" commit -qam 'customer edits'
+echo 'pipeline: customer' > "$fork/bitbucket-pipelines.yml"
+g "$fork" add -A && g "$fork" commit -qm 'customer edits'
 
 run() { "$sync" --target "$fork" --upstream "$up" "$@"; }
 listed() { awk -v t="$1" 'index($0,t)==1{on=1;next} /^$/{on=0} on' "$2" | grep -Fq "$3"; }
@@ -67,10 +70,14 @@ listed 'Customer-owned' "$tmp/report" '0-accounts' && fail 'example IaC must not
 grep -Fq 'README.md' "$tmp/report" && fail 'README.md must not be boilerplate-owned' || true
 listed 'FOLLOW-UP' "$tmp/report" 'resolve the conflict markers in AGENTS.md' || fail 'markers follow-up missing'
 listed 'FOLLOW-UP' "$tmp/report" 'docs/migrations/1.1.0.md' || fail 'migration note follow-up missing'
+listed 'Needs a decision' "$tmp/report" 'bitbucket-pipelines.yml' || fail 'own CI pipeline must need a decision'
+listed 'FOLLOW-UP' "$tmp/report" 'local CI pipeline bitbucket-pipelines.yml' || fail 'CI decision follow-up missing'
 listed 'FOLLOW-UP' "$tmp/report" 'infrastructure-bootstrap' && fail 'bootstrap follow-up must not appear' || true
 grep -Fq 'agents line 1 (customer)' "$fork/AGENTS.md" && ! grep -Fq '<<<<<<<' "$fork/AGENTS.md" || fail 'report mode wrote a file'
 
-run --from 1.0.0 --apply >/dev/null
+if run --from 1.0.0 --apply >/dev/null 2>&1; then fail 'apply without --to must stop'; fi
+run --from 1.0.0 --to 1.1.0 --apply >/dev/null
+grep -Fxq 'pipeline: customer' "$fork/bitbucket-pipelines.yml" || fail 'own CI pipeline was written'
 grep -Fxq 'skill header (customer)' "$fork/skills/a/SKILL.md" || fail 'merge lost the local change'
 grep -Fxq 'skill body v2' "$fork/skills/a/SKILL.md" || fail 'merge lost the release change'
 grep -Fxq '.env' "$fork/.gitignore" && grep -Fxq '_terraform/' "$fork/.gitignore" || fail 'union lost a line'
@@ -80,11 +87,43 @@ test "$(readlink "$fork/.claude/skills")" = '../skills' || fail 'symlink not cre
 grep -Fxq 'customer readme' "$fork/README.md" || fail 'README.md was written'
 grep -Fxq 'customer ctx' "$fork/config/customer-context.yaml" || fail 'customer-owned config was written'
 jq -e '.release=="1.1.0" and .previous_release=="1.0.0" and (.commit|length==40)
-  and (.auto_merged|index(".gitignore")) and (.follow_ups|map(test("AGENTS.md"))|any)' \
+  and (.auto_merged|index(".gitignore")) and (.follow_ups|map(test("AGENTS.md"))|any)
+  and .pending_decisions==["bitbucket-pipelines.yml"] and .pending_from=="1.0.0"' \
   "$fork/.boilerplate-sync.json" >/dev/null || fail 'version file wrong'
 
 g "$fork" add -A && g "$fork" commit -qm 'sync 1.1.0'
+
+# An open decision keeps the release resumable.
+run --to 1.1.0 > "$tmp/resume"
+grep -Fq 'Resuming 1 file(s)' "$tmp/resume" || fail 'pending decision not resumed'
+listed 'Needs a decision' "$tmp/resume" 'bitbucket-pipelines.yml' || fail 'pending file not re-evaluated'
+run --to 1.1.0 --keep-local bitbucket-pipelines.yml --apply >/dev/null
+jq -e '.release=="1.1.0" and .previous_release=="1.0.0" and .pending_decisions==[]
+  and (has("pending_from")|not) and (.kept_local|index("bitbucket-pipelines.yml"))
+  and (.auto_merged|index(".gitignore")) and (.follow_ups|map(test("AGENTS.md"))|any)
+  and (.follow_ups|map(test("bitbucket-pipelines"))|any|not)' \
+  "$fork/.boilerplate-sync.json" >/dev/null || fail 'resumed decision not recorded'
+g "$fork" add -A && g "$fork" commit -qm 'decide pipeline'
 run | grep -Fq 'Already at 1.1.0' || fail 'recorded version not used'
+
+# A folder symlink is never written through (it could reach customer files).
+linked="$tmp/linked"
+git clone -q --branch 1.0.0 "$up" "$linked" 2>/dev/null
+g "$linked" checkout -q -b main
+rm -rf "$linked/skills/a" && ln -s ../config "$linked/skills/a"
+g "$linked" add -A && g "$linked" commit -qm 'linked folder'
+"$sync" --target "$linked" --upstream "$up" --from 1.0.0 > "$tmp/linked-report"
+listed 'Needs a decision' "$tmp/linked-report" 'skills/a/SKILL.md' || fail 'linked path not held for a decision'
+listed 'FOLLOW-UP' "$tmp/linked-report" 'symlinked folder skills/a' || fail 'symlink follow-up missing'
+"$sync" --target "$linked" --upstream "$up" --from 1.0.0 --to 1.1.0 --take-upstream skills/a/SKILL.md --apply >/dev/null
+test ! -e "$linked/config/SKILL.md" || fail 'sync wrote through a folder symlink into config/'
+
+# Zero matching files is inconclusive, never a guess.
+empty="$tmp/empty"
+git init -q "$empty" && echo x > "$empty/x" && g "$empty" add -A && g "$empty" commit -qm x
+set +e; "$sync" --target "$empty" --upstream "$up" --detect > "$tmp/detect" 2>&1; rc=$?; set -e
+[[ $rc -ne 0 ]] && grep -Fq 'Inconclusive' "$tmp/detect" && ! grep -Fq 'Suggested' "$tmp/detect" \
+  || fail 'zero-match detect must be inconclusive'
 
 # A repository without the root contract gets a bootstrap follow-up.
 old="$tmp/old"

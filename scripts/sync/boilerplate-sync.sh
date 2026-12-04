@@ -22,6 +22,9 @@ UPSTREAM_PATHS=(
 MIGRATION_PATHS=(WORKSPACE.md metacloud.yaml config/)
 # Files where conflicting local and upstream lines are both kept.
 UNION_MERGE_FILES=(.gitignore .dockerignore .terraformignore .helmignore)
+# CI pipelines: a local version that differs from the release is never merged
+# automatically; the user decides (keep, take the release, or combine by hand).
+DECISION_FILES=(bitbucket-pipelines.yml .gitlab-ci.yml .github/workflows/template-contract.yml)
 # Files the repository must have before the template tests can pass.
 CONTRACT_FILES=(WORKSPACE.md config/customer-context.yaml config/standards-binding.yaml config/infrastructure-source-index.json)
 
@@ -31,7 +34,7 @@ Usage: boilerplate-sync.sh [options]
   --target DIR          customer repository (default: .)
   --upstream URL|PATH   boilerplate repository (default: dasmeta/boilerplate-infrastructure, or $BOILERPLATE_UPSTREAM)
   --from TAG            release the repository was last synced from (default: from .boilerplate-sync.json)
-  --to TAG              release to sync to (default: latest release tag)
+  --to TAG              release to sync to (report default: latest release tag; required with --apply)
   --detect              suggest the closest release for a repository with no recorded version, then exit
   --keep-local PATH     keep the local file instead of merging (repeatable)
   --take-upstream PATH  take the release file instead of merging (repeatable)
@@ -66,6 +69,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+$apply && [[ -z "$to" ]] && fail "--apply needs --to <release>: pin the release you previewed"
 command -v git >/dev/null || fail "git is required"
 command -v jq >/dev/null || fail "jq is required"
 target="$(CDPATH='' cd -- "$target" && pwd)"
@@ -105,6 +109,20 @@ local_blob() {
 
 list_paths() { local ref="$1"; shift; git -C "$up" ls-tree -r --name-only "$ref" -- "$@"; }
 
+# Prints the first folder on the way to a path that is a symlink in the
+# customer repository. Writing through it could land outside the
+# boilerplate-owned area (for example in config/), so such paths are never
+# written.
+linked_parent() {
+  local rest="$1" prefix=""
+  while [[ "$rest" == */* ]]; do
+    prefix="${prefix:+$prefix/}${rest%%/*}"
+    rest="${rest#*/}"
+    if [[ -L "$target/$prefix" ]]; then printf '%s' "$prefix"; return 0; fi
+  done
+  return 1
+}
+
 if $detect; then
   best=""; best_score=-1
   printf 'Matching boilerplate-owned files per release:\n'
@@ -118,6 +136,11 @@ if $detect; then
     if (( score >= best_score )); then best="$tag"; best_score=$score; fi
   done < <(release_tags)
   [[ -n "$best" ]] || fail "upstream has no release tags"
+  if (( best_score == 0 )); then
+    printf 'Inconclusive: no boilerplate-owned file matches any release.\n'
+    printf 'Ask the user which release the repository started from and pass it as --from.\n'
+    exit 3
+  fi
   printf 'Suggested --from: %s (confirm before syncing)\n' "$best"
   exit 0
 fi
@@ -133,7 +156,25 @@ fi
 [[ -n "$to" ]] || to="$(release_tags | tail -1)"
 tag_commit "$from" >/dev/null || fail "unknown release: $from"
 to_commit="$(tag_commit "$to")" || fail "unknown release: $to"
-[[ "$from" != "$to" ]] || { printf 'Already at %s; nothing to sync.\n' "$to"; exit 0; }
+
+# Files that still needed a decision when the release was recorded. A later
+# run to the same release resumes them instead of reporting "Already at".
+pending=(); pending_from=""; resume=false
+if [[ -f "$target/$VERSION_FILE" ]]; then
+  while IFS= read -r p; do [[ -n "$p" ]] && pending+=("$p"); done \
+    < <(jq -r '.pending_decisions // [] | .[]' "$target/$VERSION_FILE")
+  pending_from="$(jq -r '.pending_from // empty' "$target/$VERSION_FILE")"
+fi
+base_release="$from"
+if [[ "$from" == "$to" ]]; then
+  if [[ ${#pending[@]} -eq 0 ]]; then
+    printf 'Already at %s; nothing to sync.\n' "$to"; exit 0
+  fi
+  resume=true
+  base_release="${pending_from:-$from}"
+  tag_commit "$base_release" >/dev/null || fail "unknown pending release: $base_release"
+  printf 'Resuming %s file(s) that still need a decision for %s.\n' "${#pending[@]}" "$to"
+fi
 
 is_text_file() { [[ ! -s "$1" ]] || grep -Iq . "$1"; }
 
@@ -150,31 +191,44 @@ try_merge() {
   cp "$target/$p" "$m"
   is_text_file "$b" && is_text_file "$n" && is_text_file "$m" || { echo manual; return; }
   mkdir -p "$(dirname "$out")"
-  if git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null; then
+  if git merge-file -p -L local -L "release $base_release" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null; then
     echo merged
   elif in_list "$(basename "$p")" "${UNION_MERGE_FILES[@]}"; then
     # Keep both sides, dropping repeated entries (comments and blank lines stay).
     git merge-file -p --union "$m" "$b" "$n" | awk '!(NF && $0 !~ /^#/ && seen[$0]++)' > "$out"
     echo union
   else
-    git merge-file -p -L local -L "release $from" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null || true
+    git merge-file -p -L local -L "release $base_release" -L "release $to" "$m" "$b" "$n" > "$out" 2>/dev/null || true
     echo markers
   fi
 }
 
+candidate_paths() {
+  if $resume; then printf '%s\n' "${pending[@]}"; return; fi
+  { list_paths "$base_release" "${UPSTREAM_PATHS[@]}"; list_paths "$to" "${UPSTREAM_PATHS[@]}"; } | sort -u
+}
+
 updates=(); deletes=(); auto_merged=(); markers=(); manual=(); kept=(); current=()
+linked=(); ci_decisions=()
 while IFS= read -r p; do
-  base="$(upstream_blob "$from" "$p")"
+  base="$(upstream_blob "$base_release" "$p")"
   new="$(upstream_blob "$to" "$p")"
   mine="$(local_blob "$p")"
-  if [[ "$mine" == "$new" ]]; then
+  if link="$(linked_parent "$p")"; then
+    # Never follow a folder symlink: it can point at customer-owned files.
+    [[ "$mine" == "$new" ]] || { manual+=("$p"); linked+=("$p -> $link"); }
+  elif [[ "$mine" == "$new" ]]; then
     current+=("$p")
-  elif [[ "$mine" == "$base" ]] || in_list "$p" "${take_upstream[@]+"${take_upstream[@]}"}"; then
+  elif in_list "$p" "${take_upstream[@]+"${take_upstream[@]}"}"; then
     if [[ -z "$new" ]]; then deletes+=("$p"); else updates+=("$p"); fi
   elif in_list "$p" "${keep_local[@]+"${keep_local[@]}"}"; then
     kept+=("$p")
+  elif [[ "$mine" == "$base" ]]; then
+    if [[ -z "$new" ]]; then deletes+=("$p"); else updates+=("$p"); fi
   elif [[ -z "$new" ]]; then
     kept+=("$p")  # removed upstream but changed locally: keep and report
+  elif in_list "$p" "${DECISION_FILES[@]}"; then
+    manual+=("$p"); ci_decisions+=("$p")  # local CI pipeline differs: user decides
   else
     case "$(try_merge "$p" "$base")" in
       merged|union) auto_merged+=("$p") ;;
@@ -182,7 +236,7 @@ while IFS= read -r p; do
       *) manual+=("$p") ;;
     esac
   fi
-done < <({ list_paths "$from" "${UPSTREAM_PATHS[@]}"; list_paths "$to" "${UPSTREAM_PATHS[@]}"; } | sort -u)
+done < <(candidate_paths)
 
 migrations=()
 while IFS= read -r p; do [[ -n "$p" ]] && migrations+=("$p"); done \
@@ -204,7 +258,15 @@ fi
 for p in "${markers[@]+"${markers[@]}"}"; do
   follow_ups+=("before merge: resolve the conflict markers in $p (local and release $to changed the same lines)")
 done
+for entry in "${linked[@]+"${linked[@]}"}"; do
+  follow_ups+=("before merge: ${entry%% -> *} is under the symlinked folder ${entry#* -> }; the sync never writes through a symlink. Replace the link with a real folder or keep it, then re-run")
+done
+for p in "${ci_decisions[@]+"${ci_decisions[@]}"}"; do
+  follow_ups+=("before merge: the local CI pipeline $p differs from release $to; keep it (--keep-local $p), take the release (--take-upstream $p), or combine them by hand, then re-run")
+done
 for p in "${manual[@]+"${manual[@]}"}"; do
+  in_list "$p" "${ci_decisions[@]+"${ci_decisions[@]}"}" && continue
+  printf '%s\n' "${linked[@]+"${linked[@]}"}" | grep -Fq "$p -> " && continue
   follow_ups+=("before merge: decide $p by hand (cannot be merged automatically); re-run with --keep-local or --take-upstream")
 done
 for p in "${auto_merged[@]+"${auto_merged[@]}"}"; do
@@ -271,16 +333,35 @@ for p in "${auto_merged[@]+"${auto_merged[@]}"}" "${markers[@]+"${markers[@]}"}"
 done
 
 json_array() { printf '%s\n' "$@" | jq -R . | jq -s 'map(select(length > 0))'; }
+# On a resumed run, keep what the earlier run recorded and replace only the
+# entries for the files decided now.
+previous='{}'
+$resume && previous="$(cat "$target/$VERSION_FILE")"
 jq -n --arg upstream "$upstream" --arg release "$to" --arg commit "$to_commit" \
   --arg from "$from" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --arg base "$base_release" \
+  --argjson prev "$previous" \
+  --argjson redo "$(json_array "${pending[@]+"${pending[@]}"}")" \
   --argjson kept "$(json_array "${kept[@]+"${kept[@]}"}")" \
   --argjson merged "$(json_array "${auto_merged[@]+"${auto_merged[@]}"}")" \
   --argjson follow "$(json_array "${follow_ups[@]+"${follow_ups[@]}"}")" \
-  '{upstream: $upstream, release: $release, commit: $commit, previous_release: $from, synced_at: $at,
-    kept_local: $kept, auto_merged: $merged, follow_ups: $follow}' \
+  --argjson pending "$(json_array "${manual[@]+"${manual[@]}"}")" \
+  'def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
+   def about($paths): . as $f | any($paths[]; . as $p | $f | contains(" " + $p + " "));
+   {upstream: $upstream, release: $release, commit: $commit,
+    previous_release: ($prev.previous_release // $from), synced_at: $at,
+    kept_local: ((($prev.kept_local // []) - $redo) + $kept | uniq),
+    auto_merged: ((($prev.auto_merged // []) - $redo) + $merged | uniq),
+    follow_ups: ([($prev.follow_ups // [])[] | select(about($redo) | not)] + $follow | uniq),
+    pending_decisions: $pending}
+   + (if ($pending | length) > 0 then {pending_from: $base} else {} end)' \
   > "$target/$VERSION_FILE"
 printf '\nApplied: %s updates, %s deletions, %s auto-merged, %s with conflict markers. Recorded %s in %s.\n' \
   "${#updates[@]}" "${#deletes[@]}" "${#auto_merged[@]}" "${#markers[@]}" "$to" "$VERSION_FILE"
+if [[ ${#manual[@]} -gt 0 ]]; then
+  printf '%s file(s) still need a decision. Re-run with --to %s and --keep-local or --take-upstream for each; the release stays open until they are decided.\n' \
+    "${#manual[@]}" "$to"
+fi
 if [[ ${#follow_ups[@]} -gt 0 ]]; then
   printf 'Tell the user every FOLLOW-UP ACTION above and list them in the PR.\n'
 fi
