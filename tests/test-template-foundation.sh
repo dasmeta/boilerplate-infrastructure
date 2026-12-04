@@ -72,6 +72,7 @@ for path in \
   WORKSPACE.md \
   .gitignore \
   metacloud.yaml \
+  docs/runbooks/boilerplate-sync.md \
   docs/runbooks/bootstrap-customer-context.md \
   docs/runbooks/development-orchestrator-reuse.md \
   docs/runbooks/template-fork-contract.md \
@@ -86,6 +87,7 @@ for path in \
   config/standards-binding.yaml \
   schemas/bootstrap-proposal.schema.json \
   skills/delivery-workflow/SKILL.md \
+  skills/boilerplate-sync/SKILL.md \
   CLAUDE.md \
   skills/infra-execution/SKILL.md \
   skills/infra-execution/PROVENANCE.md \
@@ -94,6 +96,7 @@ for path in \
   scripts/bootstrap/validate-proposal.sh \
   scripts/bootstrap/validate-source-index.sh \
   scripts/ci/run-template-tests.sh \
+  scripts/sync/boilerplate-sync.sh \
   .github/workflows/template-contract.yml \
   .gitlab-ci.yml \
   bitbucket-pipelines.yml \
@@ -123,6 +126,8 @@ grep -Fq '0-accounts/' "$ROOT/AGENTS.md"
 grep -Fqx '@AGENTS.md' "$ROOT/CLAUDE.md"
 test "$(readlink "$ROOT/.claude/skills")" = '../skills' || fail '.claude/skills must link to ../skills'
 grep -Fq 'name: delivery-workflow' "$ROOT/skills/delivery-workflow/SKILL.md"
+grep -Fq 'name: boilerplate-sync' "$ROOT/skills/boilerplate-sync/SKILL.md"
+grep -Fq 'skills/boilerplate-sync/SKILL.md' "$ROOT/AGENTS.md"
 grep -Fq 'metacloud.yaml' "$ROOT/README.md"
 grep -Fq 'populate' "$ROOT/skills/infrastructure-bootstrap/SKILL.md"
 grep -Fq 'must not move' "$ROOT/skills/infrastructure-bootstrap/SKILL.md"
