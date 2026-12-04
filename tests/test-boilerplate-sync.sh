@@ -118,6 +118,21 @@ listed 'FOLLOW-UP' "$tmp/linked-report" 'symlinked folder skills/a' || fail 'sym
 "$sync" --target "$linked" --upstream "$up" --from 1.0.0 --to 1.1.0 --take-upstream skills/a/SKILL.md --apply >/dev/null
 test ! -e "$linked/config/SKILL.md" || fail 'sync wrote through a folder symlink into config/'
 
+# A symlinked version record is refused, so it cannot redirect the write.
+staged="$tmp/staged"
+git clone -q --branch 1.0.0 "$up" "$staged" 2>/dev/null
+g "$staged" checkout -q -b main
+ln -s config/infrastructure-source-index.json "$staged/.boilerplate-sync.json"
+g "$staged" add -A && g "$staged" commit -qm 'linked record'
+if "$sync" --target "$staged" --upstream "$up" --from 1.0.0 --to 1.1.0 --apply >/dev/null 2>&1; then
+  fail 'symlinked version record must be refused'
+fi
+grep -Fxq '{}' "$staged/config/infrastructure-source-index.json" || fail 'sync wrote through the version-record symlink'
+test -L "$staged/.boilerplate-sync.json" || fail 'version-record symlink was replaced'
+ls "$staged"/.boilerplate-sync.json.* >/dev/null 2>&1 && fail 'temporary record left behind' || true
+test -f "$fork/.boilerplate-sync.json" && ! test -L "$fork/.boilerplate-sync.json" || fail 'record not a regular file'
+ls "$fork"/.boilerplate-sync.json.* >/dev/null 2>&1 && fail 'temporary record left in fork' || true
+
 # Zero matching files is inconclusive, never a guess.
 empty="$tmp/empty"
 git init -q "$empty" && echo x > "$empty/x" && g "$empty" add -A && g "$empty" commit -qm x

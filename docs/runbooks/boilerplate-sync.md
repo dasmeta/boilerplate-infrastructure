@@ -63,7 +63,9 @@ Paste this once:
    commit, merged and kept files, follow-up actions, and any files still
    needing a decision (`pending_decisions`) in `.boilerplate-sync.json`.
    While decisions are pending, running the script again with the same
-   `--to` resumes only those files; it does not report "Already at".
+   `--to` resumes only those files; it does not report "Already at". The
+   record is written to a temporary file and renamed into place; the script
+   refuses to run if `.boilerplate-sync.json` is a symlink or folder.
 6. **Use what arrived.** Re-read `AGENTS.md`, `AI-INDEX.md`, and `skills/`,
    tell the user which skills and instructions are new or changed, and use
    them for the rest of the session (for example, the synced

@@ -73,6 +73,11 @@ $apply && [[ -z "$to" ]] && fail "--apply needs --to <release>: pin the release 
 command -v git >/dev/null || fail "git is required"
 command -v jq >/dev/null || fail "jq is required"
 target="$(CDPATH='' cd -- "$target" && pwd)"
+# The version record is read and replaced by the sync; a symlink there could
+# redirect that write to a customer-owned file.
+if [[ -L "$target/$VERSION_FILE" ]] || { [[ -e "$target/$VERSION_FILE" ]] && [[ ! -f "$target/$VERSION_FILE" ]]; }; then
+  fail "$VERSION_FILE must be a regular file, not a symlink or folder; replace it with a regular file and re-run"
+fi
 
 if ! $allow_dirty && git -C "$target" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   test -z "$(git -C "$target" status --porcelain)" ||
@@ -337,6 +342,9 @@ json_array() { printf '%s\n' "$@" | jq -R . | jq -s 'map(select(length > 0))'; }
 # entries for the files decided now.
 previous='{}'
 $resume && previous="$(cat "$target/$VERSION_FILE")"
+# Write to a temporary file next to the record, then rename it into place:
+# the rename replaces the directory entry and never follows a symlink.
+state_tmp="$(mktemp "$target/$VERSION_FILE.XXXXXX")"
 jq -n --arg upstream "$upstream" --arg release "$to" --arg commit "$to_commit" \
   --arg from "$from" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --arg base "$base_release" \
@@ -355,7 +363,12 @@ jq -n --arg upstream "$upstream" --arg release "$to" --arg commit "$to_commit" \
     follow_ups: ([($prev.follow_ups // [])[] | select(about($redo) | not)] + $follow | uniq),
     pending_decisions: $pending}
    + (if ($pending | length) > 0 then {pending_from: $base} else {} end)' \
-  > "$target/$VERSION_FILE"
+  > "$state_tmp" || { rm -f -- "$state_tmp"; fail "could not write $VERSION_FILE"; }
+chmod 644 "$state_tmp"
+if [[ -L "$target/$VERSION_FILE" || -d "$target/$VERSION_FILE" ]]; then
+  rm -f -- "$state_tmp"; fail "$VERSION_FILE became a symlink or folder during the sync; not written"
+fi
+mv -f -- "$state_tmp" "$target/$VERSION_FILE"
 printf '\nApplied: %s updates, %s deletions, %s auto-merged, %s with conflict markers. Recorded %s in %s.\n' \
   "${#updates[@]}" "${#deletes[@]}" "${#auto_merged[@]}" "${#markers[@]}" "$to" "$VERSION_FILE"
 if [[ ${#manual[@]} -gt 0 ]]; then
