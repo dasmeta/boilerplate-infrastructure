@@ -5,9 +5,9 @@
 | Need | Canonical source |
 | --- | --- |
 | Repository role, authority, limits | `AGENTS.md` |
-| Delivery platform Definition: vision, scope, outcomes | `docs/requirements/delivery-platform-vision.md` |
-| Detailed review inputs for later planning/task stages | `docs/requirements/delivery-platform-planning-inputs.md` |
-| Delivery platform planning draft: gaps, workflow, PoC, batches | `docs/plans/DMVP-10650-delivery-platform-planning.md` |
+| Delivery platform Definition: vision, scope, outcomes | [`docs/requirements/delivery-platform-vision.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/requirements/delivery-platform-vision.md) (boilerplate repository) |
+| Detailed review inputs for later planning/task stages | [`docs/requirements/delivery-platform-planning-inputs.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/requirements/delivery-platform-planning-inputs.md) (boilerplate repository) |
+| Delivery platform planning draft: gaps, workflow, PoC, batches | [`docs/plans/DMVP-10650-delivery-platform-planning.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/plans/DMVP-10650-delivery-platform-planning.md) (boilerplate repository) |
 | Template/fork ownership | `docs/runbooks/template-fork-contract.md` |
 | Development-orchestrator reuse boundary | `docs/runbooks/development-orchestrator-reuse.md` |
 | Bootstrap procedure | `docs/runbooks/bootstrap-customer-context.md` |
@@ -26,6 +26,7 @@
 | Customer bootstrap/refresh | `skills/infrastructure-bootstrap/SKILL.md` |
 | Discover routine-upgrade bindings and gaps for a scope | `scripts/bootstrap/delivery-bindings.rb --scope SCOPE` |
 | Record a published IaC delivery Announcement | [Delivery change tracking](docs/runbooks/bootstrap-customer-context.md#delivery-change-tracking) |
+| Sync a customer repository to a boilerplate release ("sync with boilerplate") | `skills/boilerplate-sync/SKILL.md`, `docs/runbooks/boilerplate-sync.md`, `scripts/sync/boilerplate-sync.sh` |
 | Proposal validation | `scripts/bootstrap/validate-proposal.sh` |
 | Source-index validation | `scripts/bootstrap/validate-source-index.sh` |
 | Canonical IaC root | repository root |

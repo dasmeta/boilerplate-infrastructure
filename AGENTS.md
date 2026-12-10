@@ -25,8 +25,10 @@ customer forks and generated workspace roots depend on them.
    authority/dependencies, and binding status.
 4. The active `metacloud.yaml`, relevant IaC YAML, and selected driver runbook.
 5. For bootstrap/refresh, `skills/infrastructure-bootstrap/SKILL.md`; for
-   bounded IaC work, `skills/infra-execution/SKILL.md`; then applicable skills
-   named by the standards binding.
+   bounded IaC work, `skills/infra-execution/SKILL.md`; for a change from a
+   Jira ticket, `skills/delivery-workflow/SKILL.md`; to sync with the
+   boilerplate ("sync with boilerplate"), `skills/boilerplate-sync/SKILL.md`;
+   then applicable skills named by the standards binding.
 
 If bootstrap context is unpopulated, missing, or `partial`, do not invent
 customer facts. Read-only reasoning may continue from authorised evidence, but

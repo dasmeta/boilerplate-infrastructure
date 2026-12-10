@@ -636,6 +636,6 @@ in customer use.
 | Credential model design (G-03) | Open | — |
 | Documentation-maintenance triggers (G-11) | Partial: workflow step only | `skills/delivery-workflow/SKILL.md` |
 | Module upgrade guidance (G-09) | Owned by module maintainers | Module repositories |
-| Boilerplate releases and sync prompt (G-16) | Open | — |
+| Boilerplate releases and sync prompt (G-16) | Done: sync prompt, script, recorded version, migration notes; version-lag reporting stays B2 | `docs/runbooks/boilerplate-sync.md`, `scripts/sync/boilerplate-sync.sh` |
 | Shared skill portability (G-22) | Open | Infra Governance |
 | Baseline (B0) | Open | — |
