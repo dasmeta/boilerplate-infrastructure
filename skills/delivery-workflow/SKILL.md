@@ -26,6 +26,15 @@ delivery team decides the conditions for routine customer use. Open items: the
 customer-data binding, credential model, baseline, and per-assistant
 validation (see "Implementation status" in the plan linked above).
 
+## Optional design rehearsal
+
+For an explicitly requested Spec Kit rehearsal, use the
+[delivery adapter](../../scripts/delivery/README.md) from intake through
+independent design review. Run requirements refinement before the planner.
+Return the first unresolved owner question and pause on missing requirements
+or approval. A valid blocked design can receive diagnostic reviews only.
+End the rehearsal before implementation. Keep the normal delivery path unchanged.
+
 ## Rules that always apply
 
 - Start from a Jira ticket. Jira is the index of the change; it links to the

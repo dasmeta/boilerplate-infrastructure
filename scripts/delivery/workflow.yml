@@ -1,0 +1,44 @@
+schema_version: "1.0"
+workflow:
+  id: delivery-rehearsal
+  name: Delivery rehearsal
+  version: "0.2.0"
+  author: DasMeta
+  description: Intake through independent design review
+steps:
+  - id: intake
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step intake
+  - id: requirements
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step requirements
+  - id: design
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step design
+  - id: technical
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step technical
+  - id: security
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step security
+  - id: performance
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step performance
+  - id: cost
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step cost
+  - id: risk
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step risk
+  - id: decision
+    type: shell
+    timeout: 1200
+    run: python3 -B workflow.py step decision

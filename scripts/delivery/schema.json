@@ -1,0 +1,10 @@
+{
+  "type": "object", "additionalProperties": false,
+  "required": ["verdict", "report", "gaps", "question"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["PASS", "BLOCK"]},
+    "report": {"type": "string"},
+    "gaps": {"type": "array", "items": {"type": "string"}},
+    "question": {"type": "string"}
+  }
+}
