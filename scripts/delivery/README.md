@@ -11,9 +11,15 @@ Prepare INPUT with these entries.
   or updated timestamp, labels, parent context if applicable and approval evidence.
 - `context.json` contains repository, revision and target.
 - `jira-ticket-requirement-authoring/` and `change-delivery-planner/` contain
-  trusted skill snapshots with their local references. Use pinned releases.
+  trusted skill snapshots with their local references. Use the planner at
+  infra-governance revision `6f1a74f74d61cdaac3463d2a3720b5c3f9a140c0`.
+  The runner checks the pinned SHA-256 of scripts/check_result.py before
+  executing it. Review checker upgrades before changing this pin.
 - `evidence/` contains relevant IaC, module and playbook sources for design.
-  Keep it empty when only testing requirements. Omit previous plans and answers for blind runs.
+  Optional INPUT/snapshots.json maps trusted source URLs to objects keyed by
+  full commit with a directory relative to evidence/ as each value. Verify
+  snapshots independently before starting. An absent map trusts no references.
+  Keep the evidence directory empty when only testing requirements. Omit previous plans and answers for blind runs.
 
 ```sh
 python3 scripts/delivery/workflow.py start INPUT NEW_RUN
@@ -42,7 +48,24 @@ reference and receipt (the printed SHA-256 of ledger/requirements.json).
 Resume to reuse verified stages. This operator attestation is a rehearsal
 control. It does not authenticate approvers or replace production authorization.
 
+Each design attempt gets a fresh UUID, UTC start time and input digest
+covering the pinned inputs, requirements receipt and approval. The runner
+writes the worker report and semantic index under packages/ and binds the
+plan and package hashes. The experimental planner checker must agree with
+the worker. Exit 0 permits review only. Exit 1 permits diagnostics on a
+blocked draft. Exit 2, unknown exits and conflicting verdicts stop dispatch.
+The model supplies no authority. A second independent target still needs to
+pass without prompt tuning.
+
+Resume only after the previous process has stopped. If a result has no
+receipt, preserve it as a ledger/*.orphan file and rerun that stage with a
+fresh attempt. Keep the old package and logs. A stale completed receipt
+requires investigation. Start a fresh run when upgrading the runner.
+
 A valid blocked design still gets five independent diagnostic reviews.
 A stale or malformed handoff halts dispatch. The aggregate preserves any block.
 Run `bash tests/test-delivery-rehearsal.sh` to exercise these controls using
-real Spec Kit and a stand-in model.
+real Spec Kit and a stand-in model. Public CI uses a checker protocol double
+in a temporary runner copy. For the cross-repository integration test set
+`PLANNER_SKILL` to the absolute path of the pinned change-delivery-planner
+skill. This exercises the real checker with the unchanged runner.
