@@ -24,5 +24,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends jq ruby
           npm install --global @dasmeta/meta-cli@0.0.16
 
+      - name: Install Spec Kit 1.2.4 for the delivery rehearsal
+        run: |
+          python3 -m venv "$RUNNER_TEMP/spec-kit"
+          "$RUNNER_TEMP/spec-kit/bin/pip" install "git+https://github.com/github/spec-kit.git@43486672fe826d230d884815be7cc2026469a6ba"
+          echo "$RUNNER_TEMP/spec-kit/bin" >> "$GITHUB_PATH"
+
       - name: Run template contract
         run: bash scripts/ci/run-template-tests.sh
