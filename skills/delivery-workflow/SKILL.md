@@ -29,8 +29,8 @@ validation (see "Implementation status" in the plan linked above).
 ## Optional design rehearsal
 
 For an explicitly requested Spec Kit rehearsal, use the
-[delivery adapter](../../scripts/delivery/README.md) from intake through
-independent design review. Run requirements refinement before the planner.
+[delivery adapter](../../scripts/delivery/README.md) from requirements through
+independent design review. Resolve ticket context, scope, target and existing approvals within the same requirements session before the planner.
 Return the first unresolved owner question and pause on missing requirements
 or approval. A valid blocked design can receive diagnostic reviews only.
 End the rehearsal before implementation. Keep the normal delivery path unchanged.

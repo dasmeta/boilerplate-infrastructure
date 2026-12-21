@@ -15,7 +15,7 @@ import json, sys, pathlib
 p = pathlib.Path
 stage = sys.argv[-1].split(': ')[-1]
 assert p('ticket.json').exists() and p('stage.md').exists()
-assert not p('ledger').exists()
+assert not p('ledger').exists() and not p('intake.json').exists()
 assert p('jira-ticket-requirement-authoring').exists() == (stage == 'requirements')
 assert p('change-delivery-planner').exists() == (stage == 'design')
 assert p('design.json').exists() == (stage in ['technical','security','performance','cost','risk'])
@@ -34,10 +34,12 @@ pause() {
 }
 pause start input run
 test ! -e run/results/design.json
+test ! -e run/ledger/intake.json
+test "$(find run/sessions -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 1
 hash=$(shasum -a 256 run/ledger/requirements.json | cut -d' ' -f1)
 printf '{"ticket":"EX-12","approver":"fixture","time":"fixture","reference":"test","receipt":"%s"}' "$hash" > run/approval.json
 pause resume run
-test "$(find run/sessions -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 8
+test "$(find run/sessions -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 7
 grep -q BLOCK run/results/decision.json
 for dimension in technical security performance cost risk; do
     grep -q PASS "run/results/$dimension.json"
