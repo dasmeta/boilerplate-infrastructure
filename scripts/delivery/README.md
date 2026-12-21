@@ -13,12 +13,14 @@ Prepare INPUT with these entries.
 - `jira-ticket-requirement-authoring/` and `change-delivery-planner/` contain
   trusted skill snapshots with their local references. Use pinned releases.
 - `evidence/` contains relevant IaC, module and playbook sources for design.
-  Keep it empty when only testing intake. Omit previous plans and answers for blind runs.
+  Keep it empty when only testing requirements. Omit previous plans and answers for blind runs.
 
 ```sh
 python3 scripts/delivery/workflow.py start INPUT NEW_RUN
 python3 scripts/delivery/workflow.py resume NEW_RUN
 ```
+
+The requirements worker reads the ticket and target directly, resolves scope and prior approvals, and refines requirements in one session. There is one handoff to design. Start a fresh run for inputs from older presets.
 
 The wrapper installs a local preset and runs Spec Kit shell steps. Each worker
 gets a fresh ephemeral read-only Codex session, a stage template and selected

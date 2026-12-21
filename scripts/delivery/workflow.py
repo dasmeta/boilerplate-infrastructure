@@ -11,7 +11,7 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 REVIEWS = ('technical', 'security', 'performance', 'cost', 'risk')
-DEPS = {'intake': (), 'requirements': ('intake',), 'design': ('requirements',),
+DEPS = {'requirements': (), 'design': ('requirements',),
         **{name: ('design',) for name in REVIEWS}, 'decision': REVIEWS}
 SKILLS = {'requirements': 'jira-ticket-requirement-authoring', 'design': 'change-delivery-planner'}
 
@@ -108,10 +108,8 @@ def approved():
 
 
 def allowed(stage):
-    if stage == 'intake':
-        return True
     if stage == 'requirements':
-        return verify('intake')['verdict'] == 'PASS'
+        return True
     if verify('requirements')['verdict'] != 'PASS' or not approved():
         return False
     if stage in REVIEWS or stage == 'decision':
@@ -133,8 +131,6 @@ def worker(stage, session):
         shutil.copy(Path('source', name), folder)
     if stage in SKILLS:
         shutil.copytree(Path('source', SKILLS[stage]), folder / SKILLS[stage])
-    if stage != 'intake':
-        shutil.copy(result('intake'), folder)
     if stage == 'design' or stage in REVIEWS:
         shutil.copy(result('requirements'), folder)
         shutil.copytree('source/evidence', folder / 'evidence')
@@ -163,9 +159,7 @@ def decision():
 
 def step(stage):
     check(stage in DEPS, 'Unknown stage')
-    if stage != 'intake' and verify('intake')['verdict'] == 'BLOCK':
-        return
-    if stage not in ('intake', 'requirements') and not allowed(stage):
+    if not allowed(stage):
         return
     if receipt(stage).exists():
         verify(stage)
@@ -222,7 +216,7 @@ if __name__ == '__main__':
         else:
             raise SystemExit('start INPUT NEW_RUN | resume RUN')
         subprocess.run(['specify', 'workflow', 'run', 'workflow.yml', '--json'], check=True)
-        for stage in ('intake', 'requirements', 'decision'):
+        for stage in ('requirements', 'decision'):
             obj = verify(stage)
             if obj['verdict'] == 'BLOCK':
                 print(json.dumps({'paused_at': stage, **obj}))

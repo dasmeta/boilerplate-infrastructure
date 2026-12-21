@@ -2,17 +2,13 @@ schema_version: "1.0"
 preset:
   id: delivery-stages
   name: Delivery stages
-  version: "0.2.0"
+  version: "0.3.0"
   description: Isolated delivery templates
   author: DasMeta
 requires:
   speckit_version: ">=1.2.4"
 provides:
   templates:
-    - type: template
-      name: delivery-intake
-      strategy: replace
-      file: templates/intake.md
     - type: template
       name: delivery-requirements
       strategy: replace
