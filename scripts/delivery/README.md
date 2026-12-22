@@ -12,7 +12,7 @@ Prepare INPUT with these entries.
 - `context.json` contains repository, revision and target.
 - `jira-ticket-requirement-authoring/` and `change-delivery-planner/` contain
   trusted skill snapshots with their local references. Use the planner at
-  infra-governance revision `6f1a74f74d61cdaac3463d2a3720b5c3f9a140c0`.
+  infra-governance revision `26dc15000d2755c485b8de214c0187e86136522e`.
   The runner checks the pinned SHA-256 of scripts/check_result.py before
   executing it. Review checker upgrades before changing this pin.
 - `evidence/` contains relevant IaC, module and playbook sources for design.
