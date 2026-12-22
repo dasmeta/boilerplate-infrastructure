@@ -11,6 +11,7 @@ import sys
 import uuid
 
 # Reviewed planner script. Never execute an arbitrary script from a supplied skill.
+# Source: infra-governance@26dc15000d2755c485b8de214c0187e86136522e
 CHECKER_SHA256 = '43ef221bc52c71f2dc13864751cb9b4aab9f98c2eec5ab6f5806567352b2e45d'
 CHECKER = Path('source/change-delivery-planner/scripts/check_result.py')
 HERE = Path(__file__).resolve().parent
