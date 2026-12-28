@@ -10,6 +10,10 @@ Start with `AGENTS.md` and `AI-INDEX.md`. The initial files intentionally have
 `partial` readiness and example identifiers, so they describe structure but do
 not authorize execution.
 
+For customer onboarding, follow the [boilerplate update flow](docs/runbooks/boilerplate-sync.md#customer-onboarding)
+from repeated discovery through IaC sync, bootstrap, connector verification
+and the security assessment.
+
 ## Schema-backed bootstrap
 
 1. Populate `WORKSPACE.md` with customer identity, ownership, and scope.

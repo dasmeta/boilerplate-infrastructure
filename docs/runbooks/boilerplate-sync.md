@@ -13,6 +13,50 @@ root IaC trees are customer-owned.
 **Licence gate.** Internal use can continue. Distribution to customers waits
 for the repository licence and access decision (DMVP-10650 plan, P7).
 
+## Customer onboarding
+
+Use this sequence when updating a customer fork as part of onboarding.
+The sync script handles only the repository update. A standalone
+`sync with boilerplate` request starts at [Prompt](#prompt) and does not
+authorize discovery, customer configuration changes or scans.
+
+### Discovery
+
+Work within the agreed customer scope. Use the Operations skills in several
+passes, carrying forward confirmed facts and open questions.
+
+1. **Customer Infrastructure Shallow Discovery** maps the customer's
+   platforms, tools, repositories and account leads.
+2. **Provider Account Discovery** reconciles provider and account identities
+   against the **Discovery & Readiness (D&R) #44** scorecard.
+3. **Outside-In Target Discovery** checks the customer's public targets.
+   Reuse the provider step's result if it is current for the same customer,
+   seeds and scope.
+
+Feed new leads back into the next pass. Revisit changed evidence and unresolved
+questions. Record any gaps and their owners. Start the sync when the customer
+and fork are confirmed, and pause only the work that depends on missing evidence.
+
+### IaC sync
+
+1. **Sync with boilerplate** using the [release procedure](#steps) below.
+   List the follow-up actions in the sync PR and flag which must happen before merge.
+2. **Bootstrap** or refresh the fork with the synced
+   [infrastructure-bootstrap skill](../../skills/infrastructure-bootstrap/SKILL.md).
+   Confirm the proposal before writing customer bindings. If the fork lacks
+   the root contract, complete bootstrap before merging the sync PR.
+3. **Connector** — for CloudBrowser, follow the
+   [MCP connector guide](https://cloudbrowser.dev/docs/mcp) and verify that
+   a read resolves the intended customer within the approved scope. For
+   another adapter, verify the equivalent binding.
+
+### Scans
+
+Once the customer scope, bindings and access are verified, use **Run Assessment**
+(`run-assessment`) in the customer repository with **Security Setup & Operations Coverage v1**.
+Return the assessment reference or the specific blocker to the onboarding
+owner. Keep the result separate from D&R and the sync PR.
+
 ## Prompt
 
 In a customer repository that already has `skills/boilerplate-sync/`, tell

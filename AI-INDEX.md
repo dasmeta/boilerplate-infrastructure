@@ -10,6 +10,7 @@
 | Delivery platform planning draft: gaps, workflow, PoC, batches | [`docs/plans/DMVP-10650-delivery-platform-planning.md`](https://github.com/dasmeta/boilerplate-infrastructure/blob/main/docs/plans/DMVP-10650-delivery-platform-planning.md) (boilerplate repository) |
 | Template/fork ownership | `docs/runbooks/template-fork-contract.md` |
 | Development-orchestrator reuse boundary | `docs/runbooks/development-orchestrator-reuse.md` |
+| Customer onboarding and boilerplate update flow | [Discovery, IaC sync and scans](docs/runbooks/boilerplate-sync.md#customer-onboarding) |
 | Bootstrap procedure | `docs/runbooks/bootstrap-customer-context.md` |
 | Customer context schema | `schemas/customer-context.schema.json` |
 | Infrastructure source-index schema | `schemas/infrastructure-source-index.schema.json` |
