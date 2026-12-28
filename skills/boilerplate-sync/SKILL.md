@@ -13,6 +13,10 @@ Customer-owned files are never overwritten. The result is one PR that a person
 reviews and merges, plus an explicit list of follow-up actions. Nothing is
 planned or applied.
 
+For an onboarding update, follow the [customer onboarding sequence](../../docs/runbooks/boilerplate-sync.md#customer-onboarding).
+Use this skill for the sync step only. Hand off to bootstrap, connector
+verification and the assessment under their own approvals.
+
 ## Always use the release you sync to
 
 The local copy of this skill, the runbook, and the script may be older than
