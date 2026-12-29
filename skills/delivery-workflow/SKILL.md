@@ -28,7 +28,7 @@ validation (see "Implementation status" in the plan linked above).
 
 ## Optional design rehearsal
 
-For a reusable Solution, follow the [Solution handoff](solution-handoff.md)
+For Solutions, playbooks and module instructions, follow the [delivery handoff](solution-handoff.md)
 when preparing inputs and checking the resulting plan.
 
 For an explicitly requested Spec Kit rehearsal, use the

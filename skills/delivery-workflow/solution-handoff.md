@@ -1,12 +1,27 @@
-# Derive a Change Set from a reusable Solution
+# Derive a Change Set from reusable instructions
 
-Use this path for Solution-backed requests in the delivery PoC. Start from
-the approved intent, the Solution README at a trusted revision, the scoped
-customer fork and applicable policy. Use existing artifacts and one plan.
+Choose the smallest entry point that covers the approved outcome.
+
+| Entry | Scope | Owner of missing rules |
+| --- | --- | --- |
+| Solution | Architecture and supported interactions | Solution Owner |
+| Playbook | Repeatable operation, ordering and recovery | Topic Owner |
+| Module instructions | Version-specific inputs and lifecycle | Module maintainer |
+
+A standalone procedure or component change can start directly. Resolve
+nested dependencies, verify immutable revisions and hashes, and block cycles
+or conflicts. Check intent, applicability, context, inputs, preconditions,
+constraints, instructions, dependencies, verification and recovery across the
+selected sources. Apply the same customer policy and approvals for each path.
+
+In the proposed customer YAML, select an entry_source from sources and bind
+each Change to its source keys. A module-only request can omit both other
+types. The rehearsal still requires its Markdown plan and JSON index. Direct
+YAML ingestion remains a proposal.
 
 ## Resolve context before handoff
 
-1. Read the Solution's supported outcomes, customer choices and exclusions.
+1. Read the selected source's supported outcomes, customer choices and exclusions.
    Compare them with the request. Return unresolved intent to its owner.
    Preserve the original acceptance criteria through verification.
 2. Follow the [bootstrap bindings](../../docs/runbooks/bootstrap-customer-context.md#routine-upgrade-lookups)
@@ -34,8 +49,8 @@ are supported. For example, reuse shared hosting only when compatibility,
 authority and preservation of existing consumers are demonstrated.
 
 If the method requires a new engineering decision, record the unmet outcome,
-constraint, evidence, affected Changes and acceptance test for Solution
-Development. Keep the aggregate blocked. Independent work may still be
+constraint, evidence, affected Changes and acceptance test for the
+owner of the missing rule above. Keep the aggregate blocked. Independent work may still be
 drafted. Recheck a supplied fix against the original requirement.
 
 ## Review and execution boundary
