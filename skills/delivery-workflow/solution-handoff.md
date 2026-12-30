@@ -40,6 +40,20 @@ YAML ingestion remains a proposal.
    evidence for design. Resolve nested references through trusted snapshots
    and verify hashes. Never assume live connector access in the rehearsal.
 
+## V1 proposal for aspect review
+
+Check availability, performance, security, cost and data integrity/recovery
+at each target. Compare pinned source findings with actual dependencies,
+baseline, workload and window. Record exposure, evidence and missing controls
+separately. Justify inapplicable aspects. Reassess combined effects even when
+individual sources passed. Carry unresolved findings into implementation and
+verification only where the gate permits deferral.
+
+The technical reviewer checks composition and coverage. Security, performance
+and cost reviewers examine their respective controls. The risk reviewer checks
+availability, data recovery and residual risk across the change. Reuse
+applicable findings while retaining independent review and human approvals.
+
 ## Check the plan
 
 Use the existing planner. For each behavior-affecting choice show the target
