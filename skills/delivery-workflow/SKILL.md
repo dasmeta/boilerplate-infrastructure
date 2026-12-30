@@ -28,6 +28,9 @@ validation (see "Implementation status" in the plan linked above).
 
 ## Optional design rehearsal
 
+For Solutions, playbooks and module instructions, follow the [delivery handoff](solution-handoff.md)
+when preparing inputs and checking the resulting plan.
+
 For an explicitly requested Spec Kit rehearsal, use the
 [delivery adapter](../../scripts/delivery/README.md) from requirements through
 independent design review. Resolve ticket context, scope, target and existing approvals within the same requirements session before the planner.
